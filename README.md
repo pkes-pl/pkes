@@ -1,0 +1,1 @@
+This is package that enable solving 3sat expressions.
