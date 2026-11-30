@@ -4,4 +4,4 @@
 #### Install numpy with: python -m pip install numpy
 #### Compile c:
    On windows using mingw: gcc -shared -O3 -o ./exclude.dll exclude.c
-#### Run: python pkes.py -f filename_250.cnf -d 250 -i 0,1,2,3,4,5
+#### Run: python pkes.py -f filename_250.cnf -c 250 -i 0,1,2,3,4,5
