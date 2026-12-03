@@ -1901,6 +1901,9 @@ get_new_expressions(unsigned char *threes_analyze, short *new_expressions, short
                     }
                 }
             }
+            if (exp_counter >= 7 * 9950) {
+                break;
+            }
             //printf("C_E %ld\n", exp_counter);
         }
         if (exp_counter >= 7 * 9950) {
