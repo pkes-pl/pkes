@@ -1164,24 +1164,19 @@ def get_key_indexes(expression_list, full_key, init_len):
     return final_key_indexes
 
 
-def pre_check(tmp_final,
-              initial_val,
-              full_key,
-              expression_list,
-              key_to_indx):
+def pre_check(tmp_final_cand, full_key,
+              expression_list):
+    tmp_final = copy.deepcopy(tmp_final_cand)
     for exp in expression_list:
-        if exp[6] == 1 and exp[3] in key_to_indx and \
-                initial_val[key_to_indx.index(exp[3])] == exp[0]:
+        if exp[6] == 1 and exp[0] == tmp_final[exp[3]]:
             return True
-        elif exp[6] == 2 and exp[3] in key_to_indx and exp[4] in key_to_indx and \
-                initial_val[key_to_indx.index(exp[3])] == exp[0] and \
-                initial_val[key_to_indx.index(exp[4])] == exp[1]:
+        elif exp[6] == 2 and \
+                tmp_final[exp[3]] == exp[0] and \
+                tmp_final[exp[4]] == exp[1]:
             return True
-        elif exp[3] in key_to_indx and exp[4] in key_to_indx and \
-                exp[5] in key_to_indx and \
-                initial_val[key_to_indx.index(exp[3])] == exp[0] and \
-                initial_val[key_to_indx.index(exp[4])] == exp[1] and \
-                initial_val[key_to_indx.index(exp[5])] == exp[2]:
+        elif tmp_final[exp[3]] == exp[0] and \
+                tmp_final[exp[4]] == exp[1] and \
+                tmp_final[exp[5]] == exp[2]:
             return True
 
     expression_list_new, args_dict = get_clauses_new(tmp_final, full_key, expression_list)
@@ -1323,7 +1318,7 @@ def check_initial(key_to_indx,
     #     threes_analyze = check_if_good(tmp_final, full_key, expression_list,
     #                                    num_set, num_core)
     #     exit(0)
-        if pre_check(tmp_final, initial_val, full_key, expression_list, key_to_indx):
+        if pre_check(tmp_final, full_key, expression_list):
             continue
 
         expression_new_tmp = expression_list
@@ -1457,7 +1452,7 @@ def get_new_tmp(tmp_final, full_key, expression_list, initial_val, key_to_indx):
                     tmp_final_new[list_indx[exp[3]]] = 1
                 else:
                     tmp_final_new[list_indx[exp[3]]] = 0
-        if pre_check(tmp_final_new, initial_val, full_key, expression_list, key_to_indx):
+        if pre_check(tmp_final_new, full_key, expression_list):
             return -1, -1
 
     new_counter = 0
