@@ -6,8 +6,12 @@ import argparse
 import ctypes
 
 from multiprocessing import Pool
+from multiprocessing import shared_memory, Process, Manager
 
 good_cleaner = ctypes.CDLL('./exclude.dll')
+
+global counter_all
+counter_all = 0
 
 
 def generate_all_values(args_dict):
@@ -130,58 +134,67 @@ def gen_3sat_clause(args_dict, clause_n):
 def exclude_first(args):
     full_three = args[0]
     threes_analyze = args[1]
-    start = args[2]
-    full_key = args[3]
-    expression_list = args[4]
-    one_vals =  numpy.full(8, -1, dtype=numpy.byte)
-    good_list_one = numpy.zeros(8 * len(full_key), dtype=numpy.byte)
-    double_exp = numpy.full((int(len(full_key) * (len(full_key) - 1)), 30), -1, dtype=numpy.int32)
-    one_exp = numpy.full(((len(full_key)), len(full_key)), -1, dtype=numpy.int32)
+    start = args[3]
+    full_key = args[4]
+    good_list = numpy.ndarray((full_three.shape[0] * len(full_key) * 8),
+                              dtype=numpy.byte, buffer=args[2].buf)
+    expression_list = args[5]
+    is_three = args[6]
+    new_indexes = args[7]
+    pool_return = args[8]
+    index_process = args[9]
+    one_exp = numpy.full((len(full_key), len(full_key)), -1, dtype=numpy.int32)
+    new_exp_fk_0 = numpy.full((len(full_key), 1000), -1, dtype=numpy.int32)
+    new_exp_fk_1 = numpy.full((len(full_key), 1000), -1, dtype=numpy.int32)
+
     for indx, exp in enumerate(expression_list):
+        for i in range(0, 3):
+            if exp[6] > i:
+                if exp[i] == 0:
+                    for k in range(0, 1000):
+                        if new_exp_fk_0[exp[3 + i]][k] == -1:
+                            new_exp_fk_0[exp[3 + i]][k] = indx
+                            break
+                        if new_exp_fk_0[exp[3] + i][k] == indx:
+                            break
+                else:
+                    for k in range(0, 1000):
+                        if new_exp_fk_1[exp[3 + i]][k] == -1:
+                            new_exp_fk_1[exp[3 + i]][k] = indx
+                            break
+                        if new_exp_fk_1[exp[3 + i]][k] == indx:
+                            break
+
+        if new_indexes.shape[0] == 0 or indx not in new_indexes:
+            continue
         if exp[6] == 2:
-            for k in range(0, len(full_key)):
-                if one_exp[int(exp[3])][k] == -1:
-                    one_exp[int(exp[3])][k] = indx
-                    break
-                if one_exp[int(exp[3])][k] == indx:
-                    break
-            for k in range(0, len(full_key)):
-                if one_exp[int(exp[4])][k] == -1:
-                    one_exp[int(exp[4])][k] = indx
-                    break
-                if one_exp[int(exp[4])][k] == indx:
-                    break
-        elif exp[6] == 3:
-            for k in range(0, 30):
-                if double_exp[int(exp[3]) * (len(full_key) - 1) + int(exp[4])][k] == -1:
-                    double_exp[int(exp[3]) * (len(full_key) - 1) + int(exp[4])][k] = indx
-                    break
-            for k in range(0, 30):
-                if double_exp[int(exp[3]) * (len(full_key) - 1) + int(exp[5])][k] == -1:
-                    double_exp[int(exp[3]) * (len(full_key) - 1) + int(exp[5])][k] = indx
-                    break
-            for k in range(0, 30):
-                if double_exp[int(exp[4]) * (len(full_key) - 1) + int(exp[5])][k] == -1:
-                    double_exp[int(exp[4]) * (len(full_key) - 1) + int(exp[5])][k] = indx
-                    break
+            for i in range(0, 2):
+                for k in range(0, len(full_key)):
+                    if one_exp[int(exp[3] + i)][k] == -1:
+                        one_exp[int(exp[3] + i)][k] = indx
+                        break
+                    if one_exp[int(exp[3] + i)][k] == indx:
+                        break
 
     status = good_cleaner.exclude_all_min (
         threes_analyze.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),
         ctypes.c_long(len(full_key)),
         full_three.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
+        good_list.ctypes.data_as(ctypes.POINTER(ctypes.c_byte)),
         ctypes.c_long(full_three.shape[0]),
         expression_list.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         ctypes.c_long(expression_list.shape[0]),
-        one_vals.ctypes.data_as(ctypes.POINTER(ctypes.c_byte)),
-        good_list_one.ctypes.data_as(ctypes.POINTER(ctypes.c_byte)),
-        double_exp.ctypes.data_as(ctypes.POINTER(ctypes.c_long)),
         one_exp.ctypes.data_as(ctypes.POINTER(ctypes.c_long)),
+        ctypes.c_long(new_indexes.shape[0]),
+        ctypes.c_long(is_three),
+        new_exp_fk_0.ctypes.data_as(ctypes.POINTER(ctypes.c_long)),
+        new_exp_fk_1.ctypes.data_as(ctypes.POINTER(ctypes.c_long)),
     )
 
     if status == -1:
-        return threes_analyze, -1
+        pool_return[index_process] = [threes_analyze, -1]
 
-    return threes_analyze, start
+    pool_return[index_process] = [threes_analyze, start]
 
 
 def clean_threes(args):
@@ -244,31 +257,48 @@ def get_full_three(full_key):
     return full_three[0:counter]
 
 
-def first_step(expression_list, threes_analyze, full_three, full_key, num_set, num_core):
+def first_step(expression_list, threes_analyze, good_list, full_three,
+               full_key, num_set, num_core, is_three, new_indexes):
     good_list_split = []
     size = math.ceil(full_three.shape[0] / num_set)
+    manager = Manager()
+    pool_return = manager.list()
     if size > 3000:
         split_i = 0
+        indx = 0
         while split_i < full_three.shape[0]:
+            pool_return.append([])
             good_list_split.append([full_three[split_i:split_i + size, :],
                                     threes_analyze[split_i:split_i + size],
-                                    split_i, full_key, expression_list])
+                                    good_list[indx],
+                                    split_i, full_key, expression_list,
+                                    is_three, new_indexes, pool_return, indx])
             split_i += size
+            indx += 1
 
-        with Pool(num_core) as pool:
-            pool_return = pool.map(exclude_first, good_list_split)
+        proc_list = []
+        for good_list_split_part in good_list_split:
+            proc_list.append(Process(target=exclude_first, args=[good_list_split_part]))
+        for proc_t in proc_list:
+            proc_t.start()
+        for proc_t in proc_list:
+            proc_t.join()
         threes_analyze = numpy.zeros(full_three.shape[0], dtype=numpy.ubyte)
         for pool_ret in pool_return:
             if pool_ret[1] == -1:
                 return numpy.array([])
 
         for pool_ret in pool_return:
-            gl_index = pool_ret[1]
+            ta_index = pool_ret[1]
             for pool_ret_1 in pool_ret[0]:
-                threes_analyze[gl_index] = pool_ret_1
-                gl_index += 1
+                threes_analyze[ta_index] = pool_ret_1
+                ta_index += 1
     else:
-        threes_analyze, status = exclude_first([full_three, threes_analyze, 0, full_key, expression_list])
+        pool_return.append([])
+        exclude_first([full_three, threes_analyze, good_list,
+                       0, full_key, expression_list, is_three,
+                       new_indexes, pool_return, 0])
+        threes_analyze, status = pool_return[0]
         if status == -1:
             return numpy.array([])
 
@@ -286,12 +316,6 @@ def get_threes_analyze(threes_analyze, full_three):
 
 
 def do_clean(threes_analyze, full_three, full_indexes_to_index, full_key, num_core, num_set):
-    # three_i 453066 38 - 1 - 1
-    # three_i 453216 38 - 1 - 1
-    # three_i 788040 38 - -1 1
-    # print("453066", full_three[453066])
-    # print("453216", full_three[453216])
-    # print("788040", full_three[788040])
     for i in range(0, len(full_key)):
         print("Cleaning step", i)
         full_three_split = []
@@ -359,7 +383,9 @@ def get_indexes(full_three, full_key):
     return indexes
 
 
-def check_solution(expression_list, threes_analyze, args_dict, num_set=8, num_core=8):
+def check_solution(expression_list, threes_analyze, good_list,
+                   args_dict, num_set=8, num_core=8,
+                   is_three=0, new_indexes=[]):
     full_key = list(args_dict.keys())
     full_key.sort()
 
@@ -375,7 +401,9 @@ def check_solution(expression_list, threes_analyze, args_dict, num_set=8, num_co
         threes_analyze = numpy.zeros(full_three.shape[0], dtype=numpy.ubyte)
         print("Length of list before exclude", full_three.shape[0] * 8)
 
-    threes_analyze = first_step(expression_list, threes_analyze, full_three, full_key, num_set, num_core)
+    threes_analyze = first_step(expression_list, threes_analyze,
+                                good_list, full_three, full_key,
+                                num_set, num_core, is_three, new_indexes)
 
     if threes_analyze.size == 0:
         return [], False #, expression_list
@@ -421,41 +449,106 @@ def get_clauses_new(tmp_final_good, full_key, expression_list):
     return expression_list_new, args_dict
 
 
+def get_new_expression(args):
+    full_three = args[0]
+    threes_analyze = args[1]
+    full_key = args[2]
+    new_expressions = numpy.full((1000, 7), -1, dtype=numpy.short)
+    exp_mask = numpy.zeros((len(full_key) * len(full_key), 4), dtype=numpy.byte)
+    len_new_exp = good_cleaner.get_new_expressions(
+        threes_analyze.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),
+        new_expressions.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
+        full_three.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
+        exp_mask.ctypes.data_as(ctypes.POINTER(ctypes.c_byte)),
+        ctypes.c_long(threes_analyze.shape[0]),
+        ctypes.c_long(full_three.shape[0]),
+        ctypes.c_long(new_expressions.shape[0]),
+        ctypes.c_long(len(full_key)),
+    )
+
+    return new_expressions, len_new_exp
+
+def get_new_expressions(threes_analyze, full_three, full_key, num_set, num_core):
+    full_three_split = []
+    size = math.ceil(full_three.shape[0] / num_set)  # / 10 )
+    if size > 500:
+        split_i = 0
+        while split_i < math.ceil(full_three.shape[0]):  # / 10):
+            full_three_split.append([full_three[split_i:split_i + size, :],
+                                     threes_analyze[split_i:split_i + size],
+                                     full_key])
+            split_i += size
+        with Pool(num_core) as pool:
+            pool_return = pool.map(get_new_expression, full_three_split)
+            new_expressions = numpy.full((num_core * 1000, 7), -1, dtype=numpy.short)
+            exp_mask = numpy.zeros((len(full_key) * len(full_key), 4), dtype=numpy.int32)
+            new_indx = 0
+            for pool_ret in pool_return:
+                for pool_r in pool_ret[0]:
+                    if pool_r[0] == -1:
+                        break
+                    if exp_mask[int(pool_r[3]) * len(full_key) + int(pool_r[4])][pool_r[0] * 2 + pool_r[1]] == 0:
+                        new_expressions[new_indx] = pool_r
+                        new_indx += 1
+                        exp_mask[int(pool_r[3]) * len(full_key) + int(pool_r[4])][pool_r[0] * 2 + pool_r[1]] = 1
+            len_new_exp = new_indx
+
+    else:
+        new_expressions, len_new_exp = get_new_expression([full_three, threes_analyze, full_key])
+
+    return new_expressions, len_new_exp
+
+
 def check_if_good(tmp_final_good, full_key, expression_list, num_set, num_core):
     expression_new, args_dict = get_clauses_new(tmp_final_good, full_key, expression_list)
-    expression_base = expression_new
     expression_out = expression_new
     full_key = list(args_dict.keys())
     len_fk = len(full_key)
     full_three = get_full_three(full_key)
     threes_analyze = None
+    good_list = []
+    size = math.ceil(full_three.shape[0] / num_set)
+    if size > 3000:
+        split_i = 0
+        while split_i < full_three.shape[0]:
+            good_list.append(shared_memory.SharedMemory(create=True, size=size * len_fk * 8))
+            split_i += size
+    else:
+        good_list = shared_memory.SharedMemory(create=True, size=full_three.shape[0] * len_fk * 8)
+    is_three = 1
+    new_indexes = numpy.array([])
 
-    for i in range(0, len(full_key)):
+    for i in range(0, len_fk):
+        if i > 0:
+            is_three = 0
         indx_more_old = expression_new.shape[0]
-        threes_analyze, result = check_solution(expression_new, threes_analyze,
-                                                args_dict, num_set, num_core)
+        threes_analyze, result = check_solution(expression_new, threes_analyze, good_list,
+                                                args_dict, num_set, num_core, is_three,
+                                                new_indexes)
         if not result:
             return [], False, expression_out
-        new_expressions = numpy.full((10000, 7), -1, dtype=numpy.short)
-        len_new_exp = good_cleaner.get_new_expressions(
-            threes_analyze.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),
+        new_expressions, len_new_exp = get_new_expressions(threes_analyze, full_three, full_key,
+                                                           num_set, num_core)
+        new_indexes = numpy.full(10000, -1, dtype=numpy.int32)
+        counter_new_indexes = good_cleaner.get_new_indexes(
+            new_indexes.ctypes.data_as(ctypes.POINTER(ctypes.c_long)),
             new_expressions.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
-            full_three.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
-            ctypes.c_long(threes_analyze.shape[0]),
-            ctypes.c_long(full_three.shape[0]),
-            ctypes.c_long(new_expressions.shape[0]),
+            expression_new.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
+            ctypes.c_long(expression_new.shape[0]),
         )
-        expression_new = numpy.full((expression_base.shape[0] + len_new_exp, 7), -1, dtype=numpy.short)
+        new_indexes = new_indexes[0:counter_new_indexes]
+        expression_new_tmp = numpy.full((expression_new.shape[0] + new_indexes.shape[0], 7), -1, dtype=numpy.short)
         indx_more = 0
-        for exp in expression_base:
-            expression_new[indx_more] = exp
+        for exp in expression_new:
+            expression_new_tmp[indx_more] = exp
             indx_more += 1
-        for new_exp in new_expressions:
-            #print(new_exp)
-            if new_exp[0] == -1:
-                break
-            expression_new[indx_more] = new_exp
+        for new_indx in new_indexes:
+            expression_new_tmp[indx_more] = new_expressions[new_indx]
             indx_more += 1
+        for indx, new_indx in enumerate(new_indexes):
+           new_indexes[indx] = expression_new.shape[0] + indx
+
+        expression_new = expression_new_tmp
         print("Exp more", indx_more)
         if expression_new.shape[0] / len_fk < 16 and result: # and i == 0:
             expression_out = expression_new
@@ -466,11 +559,11 @@ def check_if_good(tmp_final_good, full_key, expression_list, num_set, num_core):
             break
         if indx_ratio > 13 and i in [0, 1, 2, 3]:
             break
-        if indx_ratio > 14 and i == 4:
+        elif indx_ratio > 15 and i == 4:
             break
-        if indx_ratio > 15 and i == 5:
+        elif indx_ratio > 17 and i == 5:
             break
-        elif indx_ratio > 16 and i > 5:
+        elif indx_ratio > 18 and i > 5:
             break
 
     full_key = list(args_dict.keys())
@@ -743,8 +836,8 @@ def check_three(expression_list, full_key):
     # expected_counter_double[3] = 0
     # expected_counter_double[0] = 14
     # expected_counter_double[1] = 10
-    expected_counter_double[0] = 16
-    expected_counter_double[1] = 14
+    expected_counter_double[0] = 14
+    expected_counter_double[1] = 11 #4
     expected_counter_double[2] = 0
     expected_counter_double[3] = 0
     good_cleaner.check_number(
@@ -757,7 +850,7 @@ def check_three(expression_list, full_key):
         expected_counter_double.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         best_counter_double.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         ctypes.c_long(expression_list.shape[0]),
-        10000, 3, 4, 16
+        10000, ctypes.c_long(len(full_key)), 3, 4, 16
     )
 
     five_possible = numpy.full((32, 5), -1, dtype=numpy.short)
@@ -773,11 +866,11 @@ def check_three(expression_list, full_key):
     # expected_counter_double[1] = 30
     # expected_counter_double[2] = 12
     # expected_counter_double[3] = 4
-    expected_counter_double[0] = 32
-    expected_counter_double[1] = 28
+    expected_counter_double[0] = 30
+    expected_counter_double[1] = 26
     expected_counter_double[2] = 12
     expected_counter_double[3] = 4
-    print("asdasdadsad")
+
     good_cleaner.check_number(
         expression_list.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         four_list.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
@@ -788,7 +881,7 @@ def check_three(expression_list, full_key):
         expected_counter_double.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         best_counter_double.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         ctypes.c_long(expression_list.shape[0]),
-        10000, 4, 5, 32
+        10000, ctypes.c_long(len(full_key)), 4, 5, 32
     )
 
     six_possible = numpy.full((64, 6), -1, dtype=numpy.short)
@@ -811,8 +904,8 @@ def check_three(expression_list, full_key):
     # expected_counter_double[3] = 28
     # expected_counter_double[4] = 18
 
-    expected_counter_double[0] = 64
-    expected_counter_double[1] = 61
+    expected_counter_double[0] = 60
+    expected_counter_double[1] = 52
     expected_counter_double[2] = 40
     expected_counter_double[3] = 28
     expected_counter_double[4] = 14
@@ -827,9 +920,14 @@ def check_three(expression_list, full_key):
         expected_counter_double.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         best_counter_double.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         ctypes.c_long(expression_list.shape[0]),
-        10000, 5, 6, 64
+        10000, ctypes.c_long(len(full_key)), 5, 6, 64
     )
+    for six in six_list:
+        if six[0] == -1:
+            break
+        print(six)
 
+    exit(0)
     seven_possible = numpy.full((128, 7), -1, dtype=numpy.short)
     expected_counter_double = numpy.full(20, 0, dtype=numpy.short)
     indx = 0
@@ -862,9 +960,8 @@ def check_three(expression_list, full_key):
         expected_counter_double.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         best_counter_double.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         ctypes.c_long(expression_list.shape[0]),
-        10000, 6, 7, 128
+        10000, ctypes.c_long(len(full_key)), 6, 7, 128
     )
-
     eight_possible = numpy.full((256, 8), -1, dtype=numpy.short)
     expected_counter_double = numpy.full(20, 0, dtype=numpy.short)
     indx = 0
@@ -897,7 +994,7 @@ def check_three(expression_list, full_key):
         expected_counter_double.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         best_counter_double.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         ctypes.c_long(expression_list.shape[0]),
-        10000, 7, 8, 256
+        10000, ctypes.c_long(len(full_key)), 7, 8, 256
     )
     return
 
@@ -947,10 +1044,6 @@ def get_candidate(expression_list,
             best_double_index += 1
 
     return best_candidate_list, best_double_index
-
-
-global counter_all
-counter_all = 0
 
 
 def get_key_indexes_two(expression_list, full_key):
@@ -1164,9 +1257,8 @@ def get_key_indexes(expression_list, full_key, init_len):
     return final_key_indexes
 
 
-def pre_check(tmp_final_cand, full_key,
+def pre_check(tmp_final, full_key,
               expression_list):
-    tmp_final = copy.deepcopy(tmp_final_cand)
     for exp in expression_list:
         if exp[6] == 1 and exp[0] == tmp_final[exp[3]]:
             return True
@@ -1192,53 +1284,11 @@ def pre_check(tmp_final_cand, full_key,
     return False
 
 
-def get_list_from_three(threes_analyze, full_three,
-                        full_three_to_indx, expression_list_pre):
-    three_list = [[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1], [1, 0, 0], [1, 0, 1], [1, 1, 0], [1, 1, 1]]
-    counter = 0
-    for indx, full_t in enumerate(full_three):
-        i = 1
-        while i < 129:
-            if threes_analyze[indx] & i:
-                # print(counter, full_t, three_list[tl_counter])
-                counter += 1
-            i *= 2
-    print("Expression len", counter, len(full_three_to_indx))
-    expression_list = numpy.full((counter + expression_list_pre.shape[0], 7), -1, dtype=numpy.short)
-    cur_indx = 0
-    for indx, full_t in enumerate(full_three):
-        i = 1
-        tl_counter = 0
-        while i < 129:
-            if threes_analyze[indx] & i:
-                # assignment = {}
-                expression_list[cur_indx][0] = three_list[tl_counter][0]
-                expression_list[cur_indx][1] = three_list[tl_counter][1]
-                expression_list[cur_indx][2] = three_list[tl_counter][2]
-                expression_list[cur_indx][3] = full_three_to_indx[full_t[0]]
-                expression_list[cur_indx][4] = full_three_to_indx[full_t[1]]
-                expression_list[cur_indx][5] = full_three_to_indx[full_t[2]]
-                expression_list[cur_indx][6] = 3
-                cur_indx += 1
-            tl_counter += 1
-            i *= 2
-    for exp_t in expression_list_pre:
-        expression_list[cur_indx][0] = exp_t[0]
-        expression_list[cur_indx][1] = exp_t[1]
-        expression_list[cur_indx][2] = exp_t[2]
-        expression_list[cur_indx][3] = exp_t[3]
-        expression_list[cur_indx][4] = exp_t[4]
-        expression_list[cur_indx][5] = exp_t[5]
-        expression_list[cur_indx][6] = exp_t[6]
-        cur_indx += 1
-
-    return expression_list
-
-
 def find_final_part(expression_list, args_dict, init_args, num_set=8, num_core=8):
     global counter_all
     full_key = list(args_dict.keys())
     full_key.sort()
+    # check_three(expression_list, full_key)
     # full_three = get_full_three(full_key)
     # threes_analyze = first_step(expression_list, full_three, full_key, num_set, num_core)
     # indexes = get_indexes(full_three, full_key)
@@ -1246,14 +1296,19 @@ def find_final_part(expression_list, args_dict, init_args, num_set=8, num_core=8
 
     # get_key_indexes(expression_list, full_key, 0)
     # get_key_indexes_two(expression_list, full_key)
+    # check_three(expression_list, full_key)
     # exit(0)
 
     # uuf 250 01
     # key_to_indx = [172, 212]
     # key_to_indx = [128, 140, 144, 162, 247, 248]
     # uf 250 01
+    # 106,113,121,196,222,232
+    # 115,128,147,206,244
     # key_to_index [140, 171]
-    key_to_indx = [27, 78, 140, 143, 148, 171, 172]
+    # 35, 62, 160, 174, 190, 246
+    # 62, 128, 160, 174, 190, 246
+    # key_to_indx = [27, 78, 140, 143, 148, 171, 172]
     # 138, 154, 175, 186, 198, 206, 213, 241
     # uf 50
     # key_to_indx = [0, 1, 2]
@@ -1268,17 +1323,17 @@ def find_final_part(expression_list, args_dict, init_args, num_set=8, num_core=8
     # key_to_indx = [68, 73, 84, 85, 127, 140, 142, 156, 165, 171, 194, 202, 214, 219, 237, 240, 242]
     # key_to_indx = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     # key_to_indx = [140, 171]
-    #key_to_indx = [1, 2, 3, 4, 5, 6, 8, 10, 12, 17, 19, 20, 23, 33, 37, 47, 60, 64, 66, 67, 68, 71, 74, 75, 93, 115, 119, 122, 146]
-    #key_to_indx = [4, 14, 34, 110, 128, 134, 140, 144, 162, 171, 219, 222, 226, 238, 242, 247, 248]
+    # key_to_indx = [1, 2, 3, 4, 5, 6, 8, 10, 12, 17, 19, 20, 23, 33, 37, 47, 60, 64, 66, 67, 68, 71, 74, 75, 93, 115, 119, 122, 146]
+    # key_to_indx = [4, 14, 34, 110, 128, 134, 140, 144, 162, 171, 219, 222, 226, 238, 242, 247, 248]
     print("KTI", key_to_indx) #[1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]
     # key_to_indx = [8, 18, 21, 26, 27, 57, 60, 62, 76, 83, 85, 90, 91, 98, 99, 122, 123, 127, 128, 132, 133, 140, 144, 147, 158, 159, 170, 171, 173, 177, 187, 194, 197, 202, 207, 210, 214, 221, 223, 224, 226, 227, 233, 237, 238, 240, 241, 242, 247, 248] #[1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 1, 0, 0, 1, 0, 1, 1, 1, 0]
-    #key_to_indx = [85, 104, 132, 133, 135, 140, 144, 153, 158, 170, 171, 173, 181, 189, 197, 199, 202, 206, 207, 210, 214, 220, 227, 229, 230, 240, 241, 243, 246, 248] # [0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0]
+    # key_to_indx = [85, 104, 132, 133, 135, 140, 144, 153, 158, 170, 171, 173, 181, 189, 197, 199, 202, 206, 207, 210, 214, 220, 227, 229, 230, 240, 241, 243, 246, 248] # [0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0]
     # Checking KTI [24, 42, 85, 140, 143, 144, 146, 159, 170, 171, 173, 178, 198, 223, 226, 230, 240, 247] [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0]
-    #key_to_indx = [0, 1, 2, 32, 37, 67, 74, 100, 116, 119, 129]
-    #pre_initial_val = {27: 0, 78: 0, 140: 0, 143: 0, 148:0 , 171: 1}
-    #pre_initial_val = {4: 1, 14: 1, 34: 1, 110: 0, 128: 0, 134: 1, 140: 0, 144: 0, 162: 0, 171: 0, 219: 0,
-    #                   222: 0, 226: 1, 238: 0, 242: 0, 247: 0}
-    #pre_initial_val = {128: 0, 140: 0, 144: 0, 162: 0, 247: 1}
+    # key_to_indx = [0, 1, 2, 32, 37, 67, 74, 100, 116, 119, 129]
+    # pre_initial_val = {27: 0, 78: 0, 140: 0, 143: 0, 148:0 , 171: 1}
+    # pre_initial_val = {4: 1, 14: 1, 34: 1, 110: 0, 128: 0, 134: 1, 140: 0, 144: 0, 162: 0, 171: 0, 219: 0,
+    #                    222: 0, 226: 1, 238: 0, 242: 0, 247: 0}
+    # pre_initial_val = {128: 0, 140: 0, 144: 0, 162: 0, 247: 1}
     pre_initial_val = {}
     ret_status = check_initial(key_to_indx, 0, pre_initial_val, full_key,
                                expression_list, num_set, num_core)
@@ -1302,7 +1357,7 @@ def check_initial(key_to_indx,
     for indx in range(0, len(key_to_indx) - len(initial_pre_final_dict)):
         values_dict['a' + str(indx)] = 0
 
-    for initial_val_tmp in generate_all_values(values_dict): #[[1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]]: #generate_all_values(values_dict):
+    for initial_val_tmp in generate_all_values(values_dict):
         tmp_final = [-1] * len(full_key)
         initial_val = []
         initial_counter = 0
@@ -1319,11 +1374,13 @@ def check_initial(key_to_indx,
     #                                    num_set, num_core)
     #     exit(0)
         if pre_check(tmp_final, full_key, expression_list):
+            print("No solution - Pre check")
             continue
 
-        expression_new_tmp = expression_list
+        #expression_new_tmp = expression_list
         tmp_final_new, zero_counter = get_new_tmp(tmp_final, full_key, expression_list, initial_val, key_to_indx)
         if tmp_final_new == -1:
+            print("No solution - Pre check")
             continue
         counter_all += 1
         threes_analyze, result, expression_new = check_if_good(tmp_final_new, full_key, expression_list,
@@ -1333,26 +1390,21 @@ def check_initial(key_to_indx,
             print("No solution for", tmp_final_new, zero_counter)
             continue
 
-        if expression_new.shape[0] > expression_new_tmp.shape[0]:
-            exp_dict = []
-            for tmp_c, tmp_final_n in enumerate(tmp_final_new):
-                if tmp_final_n == -1:
-                    exp_dict.append(tmp_c)
-            expression_new_tmp = numpy.full((expression_new.shape[0], 7), -1, dtype=numpy.short)
-            for exp_i, exp_n in enumerate(expression_new):
-                expression_new_tmp[exp_i][0] = exp_n[0]
-                expression_new_tmp[exp_i][1] = exp_n[1]
-                expression_new_tmp[exp_i][2] = exp_n[2]
-                expression_new_tmp[exp_i][3] = exp_dict[exp_n[3]]
-                if exp_n[4] == -1:
-                    expression_new_tmp[exp_i][4] = -1
-                else:
-                    expression_new_tmp[exp_i][4] = exp_dict[exp_n[4]]
-                if exp_n[5] == -1:
-                    expression_new_tmp[exp_i][5] = -1
-                else:
-                    expression_new_tmp[exp_i][5] = exp_dict[exp_n[5]]
-                expression_new_tmp[exp_i][6] = exp_n[6]
+        exp_dict = []
+        for tmp_c, tmp_final_n in enumerate(tmp_final_new):
+            if tmp_final_n == -1:
+                exp_dict.append(tmp_c)
+        expression_new_tmp = numpy.full((expression_new.shape[0], 7), -1, dtype=numpy.short)
+        for exp_i, exp_n in enumerate(expression_new):
+            expression_new_tmp[exp_i][0] = exp_n[0]
+            expression_new_tmp[exp_i][1] = exp_n[1]
+            expression_new_tmp[exp_i][2] = exp_n[2]
+            expression_new_tmp[exp_i][3] = exp_dict[exp_n[3]]
+            if exp_n[4] != -1:
+                expression_new_tmp[exp_i][4] = exp_dict[exp_n[4]]
+            if exp_n[5] != -1:
+                expression_new_tmp[exp_i][5] = exp_dict[exp_n[5]]
+            expression_new_tmp[exp_i][6] = exp_n[6]
 
         # tmp_final is potentially good but not sure, check deeper
         if len(key_to_indx) / len(full_key) < 0.12: # and is_goood == False:
@@ -1402,7 +1454,7 @@ def check_initial(key_to_indx,
                 if len(first_three) == 3:
                     break
 
-        print("Len three analyze", len(threes_analyze), threes_analyze[0], threes_analyze[1])
+        print("Len three analyze", len(threes_analyze)) #, threes_analyze[0], threes_analyze[1])
         first_three = tuple(first_three)
         i = 1
         first_three_index = 0
@@ -1452,6 +1504,7 @@ def get_new_tmp(tmp_final, full_key, expression_list, initial_val, key_to_indx):
                     tmp_final_new[list_indx[exp[3]]] = 1
                 else:
                     tmp_final_new[list_indx[exp[3]]] = 0
+
         if pre_check(tmp_final_new, full_key, expression_list):
             return -1, -1
 
@@ -1498,21 +1551,6 @@ def parse_cnf(args_dict, cnf_file):
         exp_counter += 1
 
     return expression_list
-
-
-def gen_args(number_arguments):
-    args_dict = {}
-    counter = 0
-    for var in ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o',
-                'p', 'r', 's', 't', 'w', 'u', 'v', 'x', 'y', 'z']:
-        for i in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]:
-            args_dict["%s%s" % (var, i)] = 0
-            counter += 1
-            if counter >= number_arguments:
-                return args_dict
-
-    print("Too much args")
-    exit(1)
 
 
 def get_args():
