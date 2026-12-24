@@ -135,7 +135,8 @@ def gen_3sat_clause(args_dict, clause_n):
 
 def exclude_first(args):
     full_three = args[0]
-    threes_analyze = args[1]
+    threes_analyze = numpy.ndarray((full_three.shape[0] * 8),
+                        dtype=numpy.byte, buffer=args[1].buf)
     start = args[3]
     full_key = args[4]
     good_list = numpy.ndarray((full_three.shape[0] * len(full_key) * 8),
@@ -148,7 +149,8 @@ def exclude_first(args):
     len_fk = len(full_key)
     new_exp_fk_0 = numpy.full((len_fk, len_fk * 4), -1, dtype=numpy.int32)
     new_exp_fk_1 = numpy.full((len_fk, len_fk * 4), -1, dtype=numpy.int32)
-    one_exp_fk = numpy.full((len_fk, len_fk * 20), -1, dtype=numpy.int32)
+    one_exp_fk_0 = numpy.full((len_fk, len_fk * 10), -1, dtype=numpy.int32)
+    one_exp_fk_1 = numpy.full((len_fk, len_fk * 10), -1, dtype=numpy.int32)
     n_0_exp = numpy.full((len_fk, len_fk * 20), -1, dtype=numpy.int32)
     indexes = numpy.full((len_fk, len_fk * 8), -1, dtype=numpy.int32)
 
@@ -159,14 +161,12 @@ def exclude_first(args):
                     for k in range(0, len_fk * 4):
                         if new_exp_fk_0[exp[3 + i]][k] == -1:
                             new_exp_fk_0[exp[3 + i]][k] = indx
-                            break
-                        if new_exp_fk_0[exp[3] + i][k] == indx:
+                        if new_exp_fk_0[exp[3 + i]][k] == indx:
                             break
                 else:
                     for k in range(0, len_fk * 4):
                         if new_exp_fk_1[exp[3 + i]][k] == -1:
                             new_exp_fk_1[exp[3 + i]][k] = indx
-                            break
                         if new_exp_fk_1[exp[3 + i]][k] == indx:
                             break
 
@@ -174,12 +174,20 @@ def exclude_first(args):
             continue
         for i in range(0, 3):
             if exp[6] > i:
-                for k in range(0, len_fk * 20):
-                    if one_exp_fk[exp[3 + i]][k] == -1:
-                        one_exp_fk[exp[3 + i]][k] = indx
-                        break
-                    if one_exp_fk[exp[3] + i][k] == indx:
-                        break
+                if exp[i] == 0:
+                    for k in range(0, len_fk * 20):
+                        if one_exp_fk_0[exp[3 + i]][k] == -1:
+                            one_exp_fk_0[exp[3 + i]][k] = indx
+                            break
+                        if one_exp_fk_0[exp[3] + i][k] == indx:
+                            break
+                else:
+                    for k in range(0, len_fk * 20):
+                        if one_exp_fk_1[exp[3 + i]][k] == -1:
+                            one_exp_fk_1[exp[3 + i]][k] = indx
+                            break
+                        if one_exp_fk_1[exp[3] + i][k] == indx:
+                            break
 
     status = good_cleaner.exclude_all_min (
         threes_analyze.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),
@@ -189,27 +197,31 @@ def exclude_first(args):
         ctypes.c_int32(full_three.shape[0]),
         expression_list.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         ctypes.c_int32(expression_list.shape[0]),
-        one_exp_fk.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+        one_exp_fk_0.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+        one_exp_fk_1.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
         ctypes.c_int32(new_indexes.shape[0]),
         ctypes.c_int32(is_three),
         new_exp_fk_0.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
         new_exp_fk_1.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
         n_0_exp.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
         indexes.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+        ctypes.c_int32(start),
     )
 
     if status == -1:
-        pool_return[index_process] = [threes_analyze, -1]
+        pool_return[index_process] = -1
 
-    pool_return[index_process] = [threes_analyze, start]
+    pool_return[index_process] = start
 
 
 def clean_threes(args):
     full_three_part = copy.deepcopy(args[0])
-    threes_analyze = copy.deepcopy(args[1])
-    start = args[2]
-    full_key = args[3]
-    indexes = copy.deepcopy(args[4])
+    full_size = args[1]
+    threes_analyze = numpy.ndarray((full_size * 8),
+                        dtype=numpy.byte, buffer=args[2].buf)
+    start = args[3]
+    full_key = args[4]
+    indexes = copy.deepcopy(args[5])
     len_fk = len(full_key)
     three_in_d = numpy.full((int((len_fk - 3) * (len_fk - 4) / 2 * 3), 7), 0, dtype=numpy.int32)
     double_list = numpy.zeros((len(full_key), len(full_key), 5), dtype=numpy.int32)
@@ -276,7 +288,7 @@ def first_step(expression_list, threes_analyze, good_list, full_three,
         while split_i < full_three.shape[0]:
             pool_return.append([])
             good_list_split.append([full_three[split_i:split_i + size, :],
-                                    threes_analyze[split_i:split_i + size],
+                                    threes_analyze,
                                     good_list[indx],
                                     split_i, full_key, expression_list,
                                     is_three, new_indexes, pool_return, indx])
@@ -290,31 +302,26 @@ def first_step(expression_list, threes_analyze, good_list, full_three,
             proc_t.start()
         for proc_t in proc_list:
             proc_t.join()
-        threes_analyze = numpy.zeros(full_three.shape[0], dtype=numpy.ubyte)
         for pool_ret in pool_return:
-            if pool_ret[1] == -1:
-                return numpy.array([])
+            if pool_ret == -1:
+                return 0
 
-        for pool_ret in pool_return:
-            ta_index = pool_ret[1]
-            for pool_ret_1 in pool_ret[0]:
-                threes_analyze[ta_index] = pool_ret_1
-                ta_index += 1
     else:
         pool_return.append([])
         exclude_first([full_three, threes_analyze, good_list,
                        0, full_key, expression_list, is_three,
                        new_indexes, pool_return, 0])
-        threes_analyze, status = pool_return[0]
-        if status == -1:
-            return numpy.array([])
+        if pool_return[0] == -1:
+            return 0
 
-    return threes_analyze
+    return 1
 
 
 def get_threes_analyze(threes_analyze, full_three):
+    threes_analyze_tmp = numpy.ndarray((full_three.shape[0] * 8),
+                        dtype=numpy.ubyte, buffer=threes_analyze.buf)
     status = good_cleaner.get_threes_analyze (
-        threes_analyze.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),
+        threes_analyze_tmp.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),
         full_three.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         ctypes.c_int32(full_three.shape[0])
     )
@@ -331,15 +338,16 @@ def do_clean(threes_analyze, full_three, full_indexes_to_index, full_key, num_co
             split_i = 0
             while split_i < math.ceil(full_three.shape[0]): # / 10):
                 # print(split_i, size)
-                full_three_split.append([full_three[split_i:split_i+size, :], threes_analyze, split_i,
-                                         full_key, full_indexes_to_index])
+                full_three_split.append([full_three[split_i:split_i+size, :], full_three.shape[0],
+                                         threes_analyze, split_i,
+                                         full_key, full_indexes_to_index, ])
                 split_i += size
             with Pool(num_core + 1) as pool:
                 pool_return = pool.map(clean_threes, full_three_split)
                 for pool_ret in pool_return:
                     if pool_ret[2] == -1:
                         print("No solution")
-                        return [], False
+                        return False
                 for pool_ret in pool_return:
                     if pool_ret[2]:
                         break
@@ -347,23 +355,18 @@ def do_clean(threes_analyze, full_three, full_indexes_to_index, full_key, num_co
                     print("Cleaning finished")
                     break
 
-                for pool_ret in pool_return:
-                    if not isinstance(pool_ret, bool):
-                        start = pool_ret[1]
-                        for threes_tmp in pool_ret[0]:
-                            threes_analyze[start] = threes_tmp
-                            start += 1
         else:
-            threes_analyze, _, ret_value = clean_threes([full_three, threes_analyze, 0, full_key, full_indexes_to_index])
+            _, ret_value = clean_threes([full_three, full_three.shape[0],
+                                         threes_analyze, 0, full_key, full_indexes_to_index])
             if ret_value == -1:
                 print("No solution")
-                return threes_analyze, False
+                return False
 
             if ret_value is False:
                 print("Cleaning finished")
                 break
 
-    return threes_analyze, True
+    return True
 
 
 def get_indexes(full_three, full_key):
@@ -392,36 +395,34 @@ def get_indexes(full_three, full_key):
 
 def check_solution(expression_list, threes_analyze, good_list,
                    args_dict, num_set=8, num_core=8,
-                   is_three=0, new_indexes=[]):
+                   is_first=0, new_indexes=[]):
     full_key = list(args_dict.keys())
     full_key.sort()
 
-    expression_one = [0, 0, 0, 0]
+    expression_counter = [0, 0, 0, 0]
     for exp in expression_list:
-        expression_one[exp[6]] += 1
+        expression_counter[exp[6]] += 1
 
-    print("Exp counter: 1 -", expression_one[1], "2 -",
-          expression_one[2], "3 -", expression_one[3], len(expression_list))
+    print("Exp counter: 1 -", expression_counter[1], "2 -",
+          expression_counter[2], "3 -", expression_counter[3], len(expression_list))
     full_three = get_full_three(full_key)
 
-    if threes_analyze is None:
-        threes_analyze = numpy.zeros(full_three.shape[0], dtype=numpy.ubyte)
+    if is_first == 1:
         print("Length of list before exclude", full_three.shape[0] * 8)
 
-    threes_analyze = first_step(expression_list, threes_analyze,
-                                good_list, full_three, full_key,
-                                num_set, num_core, is_three, new_indexes)
+    ret_status = first_step(expression_list, threes_analyze,
+                            good_list, full_three, full_key,
+                            num_set, num_core, is_first, new_indexes)
 
-    if threes_analyze.size == 0:
-        return [], False
+    if ret_status == 0:
+        return False
     ta_counter = get_threes_analyze(threes_analyze, full_three)
     if ta_counter == 0:
-        return [], False
+        return False
 
     print("Len after first step", ta_counter)
 
-    return threes_analyze, True
-
+    return True
 
 def get_clauses_new(tmp_final_good, full_key, expression_list):
     # print("Assignments excluded", assignment_excluded)
@@ -458,9 +459,11 @@ def get_clauses_new(tmp_final_good, full_key, expression_list):
 
 def get_new_expression(args):
     full_three = args[0]
-    threes_analyze = args[1]
+    threes_analyze = numpy.ndarray((full_three.shape[0] * 8),
+                        dtype=numpy.ubyte, buffer=args[1].buf)
     full_key = args[2]
     no_double = args[3]
+    start = args[4]
     new_expressions = numpy.full((10000, 7), -1, dtype=numpy.short)
     exp_mask = numpy.zeros((len(full_key) * len(full_key), 4), dtype=numpy.byte)
     len_new_exp = good_cleaner.get_new_expressions(
@@ -468,11 +471,12 @@ def get_new_expression(args):
         new_expressions.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         full_three.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
         exp_mask.ctypes.data_as(ctypes.POINTER(ctypes.c_byte)),
-        ctypes.c_int32(threes_analyze.shape[0]),
+        ctypes.c_int32(full_three.shape[0]),
         ctypes.c_int32(full_three.shape[0]),
         ctypes.c_int32(new_expressions.shape[0]),
         ctypes.c_int32(len(full_key)),
         ctypes.c_int32(no_double),
+        ctypes.c_int32(start),
     )
 
     return new_expressions, len_new_exp
@@ -485,8 +489,9 @@ def get_new_expressions(threes_analyze, full_three, full_key, num_set, num_core,
         split_i = 0
         while split_i < math.ceil(full_three.shape[0]):  # / 10):
             full_three_split.append([full_three[split_i:split_i + size, :],
-                                     threes_analyze[split_i:split_i + size],
-                                     full_key, no_double])
+                                     #threes_analyze[split_i:split_i + size],
+                                     threes_analyze,
+                                     full_key, no_double, split_i])
             split_i += size
         with Pool(num_core) as pool:
             pool_return = pool.map(get_new_expression, full_three_split)
@@ -508,7 +513,7 @@ def get_new_expressions(threes_analyze, full_three, full_key, num_set, num_core,
             len_new_exp = new_indx
 
     else:
-        new_expressions, len_new_exp = get_new_expression([full_three, threes_analyze, full_key, no_double])
+        new_expressions, len_new_exp = get_new_expression([full_three, threes_analyze, full_key, no_double, 0])
 
     return new_expressions, len_new_exp
 
@@ -567,7 +572,7 @@ def get_new_expressions_and_indexes(expression_new, threes_analyze,
             double_new_indexes[double_index] = new_indx
             double_index += 1
 
-    if double_index > 10:
+    if double_index > len(full_key) / 10 * 2:
         was_three = False
         new_indexes = double_new_indexes[0:double_index]
 
@@ -593,7 +598,7 @@ def check_if_good(tmp_final_good, full_key, expression_list, num_set, num_core):
     full_key = list(args_dict.keys())
     len_fk = len(full_key)
     full_three = get_full_three(full_key)
-    threes_analyze = None
+    threes_analyze = shared_memory.SharedMemory(create=True, size=full_three.shape[0] * 8)
     good_list = []
     size = math.ceil(full_three.shape[0] / num_set)
     if size > 3000:
@@ -611,10 +616,13 @@ def check_if_good(tmp_final_good, full_key, expression_list, num_set, num_core):
     for i in range(0, len_fk):
         if i > 0:
             is_first = 0
-        threes_analyze, result = check_solution(expression_new, threes_analyze, good_list,
-                                                args_dict, num_set, num_core, is_first,
-                                                new_indexes)
+        result = check_solution(expression_new, threes_analyze, good_list,
+                                args_dict, num_set, num_core, is_first,
+                                new_indexes)
         if not result:
+            for good in good_list:
+                good.close()
+                good.unlink()
             return [], False, expression_out
 
         expression_new, new_indexes, was_three_tmp, double_counter = \
@@ -659,15 +667,21 @@ def check_if_good(tmp_final_good, full_key, expression_list, num_set, num_core):
 
     if is_clean:
         indexes = get_indexes(full_three, full_key)
-        threes_analyze, result = do_clean(threes_analyze, full_three, indexes, full_key, num_core, num_set)
+        result = do_clean(threes_analyze, full_three, indexes, full_key, num_core, num_set)
         if not result:
+            for good in good_list:
+                good.close()
+                good.unlink()
             return [], False, expression_out
 
+    threes_analyze = numpy.ndarray((full_three.shape[0] * 8),
+                                    dtype=numpy.ubyte, buffer=threes_analyze.buf).copy()
     return threes_analyze, result, expression_out
 
 
 def check_tmp_final(tmp_final_good, threes_analyze, full_three):
     print("check tmp ", tmp_final_good)
+
     index_to_val = numpy.array([[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1],
                                 [1, 0, 0], [1, 0, 1], [1, 1, 0], [1, 1, 1]], dtype=numpy.int32)
     for three_i, three_c in enumerate(full_three):
@@ -837,8 +851,8 @@ def find_final(init_indexes, tmp_final_good, first_three,
             for init_i in reversed(init_indexes):
                 del tmp_final_c[init_i]
             if check_tmp_final(tmp_final_c, threes_analyze, full_three):
-                ta = check_if_good(tmp_final, full_key, expression_list, 8, 8)
-                if ta is not False:
+                ta, res, _  = check_if_good(tmp_final, full_key, expression_list, 8, 8)
+                if res is not False:
                     tmp_final_good = tmp_final
                     print("Is good", tmp_final)
                     is_good_0 = True
@@ -1416,7 +1430,7 @@ def find_final_part(expression_list, args_dict, init_args, num_set=8, num_core=8
     # pre_initial_val = {27: 0, 78: 0, 140: 0, 143: 0, 148:0 , 171: 1}
     # pre_initial_val = {4: 1, 14: 1, 34: 1, 110: 0, 128: 0, 134: 1, 140: 0, 144: 0, 162: 0, 171: 0, 219: 0,
     #                    222: 0, 226: 1, 238: 0, 242: 0, 247: 0}
-    # pre_initial_val = {128: 0, 140: 0, 144: 0, 162: 0, 247: 1}
+    #pre_initial_val = {128: 0, 140: 0, 144: 0, 162: 0, 247: 1}
     pre_initial_val = {}
     ret_status = check_initial(key_to_indx, 0, pre_initial_val, full_key,
                                expression_list, num_set, num_core)
@@ -1473,7 +1487,7 @@ def check_initial(key_to_indx,
 
         counter_all += 1
         print("tmp_final_new", zero_counter_tmp)
-        threes_analyze, result, expression_new = \
+        _, result, expression_new = \
             check_if_good(tmp_final_new, full_key, expression_new_tmp, num_set, num_core)
 
         if result is False:
@@ -1524,7 +1538,7 @@ def check_initial(key_to_indx,
             else:
                 return True
 
-        # tmp_final is good with a lot os initial values. Get final value
+        # tmp_final is good with a lot of initial values. Get final value
         threes_analyze, result, expression_new = check_if_good(tmp_final, full_key, expression_list,
                                                                num_set, num_core)
         key_to_indx_tmp = []
@@ -1532,7 +1546,7 @@ def check_initial(key_to_indx,
             if tmp != -1:
                 key_to_indx_tmp.append(indx)
         # tmp_final = tmp_final_new
-        print("Is good", tmp_final)
+        print("Is good", tmp_final, threes_analyze[0])
         first_three = []
         for fk_indx in range(0, len(full_key)):
             if tmp_final[fk_indx] == -1:

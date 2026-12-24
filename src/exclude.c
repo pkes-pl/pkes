@@ -887,20 +887,24 @@ check_number_one(short *exp_list, short *pre_list, short *post_list,
 __declspec(dllexport) int
 exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
                 char *good_list, int ta_size, short *exp_list, int el_size,
-                int *one_exp, int len_ni, int is_three,
+                int *one_exp_0, int *one_exp_1, int len_ni, int is_three,
                 int *new_exp_fk_0, int *new_exp_fk_1,
-                int *n_0_exp, int *indexes)
+                int *n_0_exp, int *indexes, int start)
 {
     int vals_found;
     int key_not_found;
     int was_changed;
-    int index_key;
     int max_n = 0;
+    int was_d;
     int counter_t;
     int counter_1;
+    int len_fk_tmp;
+    int cur_val;
+    int cur_val_pre;
     int indexes_counter;
     int n_0_exp_counter;
     char *good_list_tmp;
+    int new_vals[len_fk];
     unsigned char mask_0 = 1;
     unsigned char mask_1 = 1 << 1;
     unsigned char mask_2 = 1 << 2;
@@ -911,7 +915,7 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
         counter_t = 0;
         counter_1 = 0;
         for (int z = 1; z < 129; z *= 2) {
-            if (threes_analyze[i] & z) {
+            if (threes_analyze[start + i] & z) {
                  counter_1++;
                  counter_t++;
                  continue;
@@ -925,25 +929,37 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
                 good_list_tmp[full_three[i * 3 + 1]] = (counter_t & mask_1) >> 1;
                 good_list_tmp[full_three[i * 3 + 2]] = (counter_t & mask_0);
             }
-
+            cur_val = 0;
+            for (int t = 0; t < len_fk; t++) {
+                if (good_list_tmp[t] != 2) {
+                    new_vals[cur_val++] = t;
+                }
+            }
+            cur_val_pre = 0;
             if (len_ni > 0) {
+                cur_val_pre = cur_val;
                 was_changed = 0;
-                for (int t = 0; t < len_fk; t++) {
-                    if (good_list_tmp[t] == 2) {
-                        continue;
-                    }
+                for (int t = 0; t < cur_val; t++) {
                     n_0_exp_counter = 0;
-                    for (int j = 0; j < len_fk * 20; j++) {
-                        if (one_exp[t * len_fk * 20 + j] != -1) {
-                            n_0_exp[n_0_exp_counter++] = 7 * one_exp[t * len_fk * 20 + j];
-                        } else {
-                            break;
+                    if (good_list_tmp[new_vals[t]] == 0) {
+                        for (int j = 0; j < len_fk * 10; j++) {
+                            if (one_exp_0[new_vals[t] * len_fk * 10 + j] == -1) {
+                                break;
+                            }
+                            n_0_exp[n_0_exp_counter++] = 7 * one_exp_0[new_vals[t] * len_fk * 10 + j];
+                        }
+                    } else {
+                        for (int j = 0; j < len_fk * 10; j++) {
+                            if (one_exp_1[new_vals[t] * len_fk * 10 + j] == -1) {
+                                break;
+                            }
+                            n_0_exp[n_0_exp_counter++] = 7 * one_exp_1[new_vals[t] * len_fk * 10 + j];
                         }
                     }
                     for (int j = 0; j < n_0_exp_counter; j++) {
                         vals_found = 0;
                         key_not_found = -1;
-                        for (index_key = 0; index_key < exp_list[n_0_exp[j] + 6]; index_key++) {
+                        for (int index_key = 0; index_key < exp_list[n_0_exp[j] + 6]; index_key++) {
                             if (good_list_tmp[exp_list[n_0_exp[j] + 3 + index_key]] == exp_list[n_0_exp[j] + index_key]) {
                                 vals_found++;
                             } else if (good_list_tmp[exp_list[n_0_exp[j] + 3 + index_key]] & mask_1) {
@@ -956,8 +972,9 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
                         if (vals_found == (exp_list[n_0_exp[j] + 6] - 1) && key_not_found != -1) {
                             good_list_tmp[exp_list[n_0_exp[j] + 3 + key_not_found]] = (exp_list[n_0_exp[j] + key_not_found] == 0);
                             was_changed = 1;
+                            new_vals[cur_val++] = exp_list[n_0_exp[j] + 3 + key_not_found];
                         } else if (vals_found == exp_list[n_0_exp[j] + 6]) {
-                            threes_analyze[i] |= z;
+                            threes_analyze[start + i] |= z;
                             was_changed = 2;
                             counter_1++;
                             if (counter_1 == 8) {
@@ -966,7 +983,6 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
                             break;
                         }
                     }
-
                     if (was_changed == 2) {
                         was_changed = 0;
                         break;
@@ -978,65 +994,57 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
                 }
             }
 
-            for (int n = 0; n < len_fk; n++) {
-                was_changed = 0;
-                for (int t = 0; t < len_fk; t++) {
-                    if (good_list_tmp[t] == 2) {
-                        continue;
+            was_changed = 0;
+            for (int t = cur_val_pre; t < cur_val; t++) {
+                indexes_counter = 0;
+                if (good_list_tmp[new_vals[t]] == 0) {
+                    for (int f = 0; f < len_fk * 4; f++) {
+                        if (new_exp_fk_0[new_vals[t] * len_fk * 4 + f] == -1) {
+                            break;
+                        }
+                        indexes[indexes_counter++] = 7 * new_exp_fk_0[new_vals[t] * len_fk * 4 + f];
                     }
-                    indexes_counter = 0;
-                    if (good_list_tmp[t] == 0) {
-                        for (int f = 0; f < len_fk * 4; f++) {
-                            if (new_exp_fk_0[t * len_fk * 4 + f] == -1) {
-                                break;
-                            }
-                            indexes[indexes_counter++] = 7 * new_exp_fk_0[t * len_fk * 4 + f];
+                } else {
+                    for (int f = 0; f < len_fk * 4; f++) {
+                        if (new_exp_fk_1[new_vals[t] * len_fk * 4 + f] == -1) {
+                            break;
                         }
-                    } else {
-                        for (int f = 0; f < len_fk * 4; f++) {
-                            if (new_exp_fk_1[t * len_fk * 4 + f] == -1) {
-                                break;
-                            }
-                            indexes[indexes_counter++] = 7 * new_exp_fk_1[t * len_fk * 4 + f];
-                        }
+                        indexes[indexes_counter++] = 7 * new_exp_fk_1[new_vals[t] * len_fk * 4 + f];
                     }
-                    for (int j = 0; j < indexes_counter; j++) {
-                        vals_found = 0;
-                        key_not_found = -1;
-                        for (index_key = 0; index_key < exp_list[indexes[j] + 6]; index_key++) {
-                            if (good_list_tmp[exp_list[indexes[j] + 3 + index_key]] == exp_list[indexes[j] + index_key]) {
-                                vals_found++;
-                            } else if (good_list_tmp[exp_list[indexes[j] + 3 + index_key]] & mask_1) {
-                                key_not_found = index_key;
-                            } else {
-                                break;
-                            }
-                        }
 
-                        if (vals_found == (exp_list[indexes[j] + 6] - 1) && key_not_found != -1) {
-                            good_list_tmp[exp_list[indexes[j] + 3 + key_not_found]] = (exp_list[indexes[j] + key_not_found] == 0);
-                            was_changed = 1;
-                        } else if (vals_found == exp_list[indexes[j] + 6]) {
-                            threes_analyze[i] |= z;
-                            was_changed = 2;
-                            counter_1++;
-                            if (counter_1 == 8) {
-                                return -1;
-                            }
+                }
+                for (int j = 0; j < indexes_counter; j++) {
+                    vals_found = 0;
+                    key_not_found = -1;
+                    for (int index_key = 0; index_key < exp_list[indexes[j] + 6]; index_key++) {
+                        if (good_list_tmp[exp_list[indexes[j] + 3 + index_key]] == exp_list[indexes[j] + index_key]) {
+                            vals_found++;
+                        } else if (good_list_tmp[exp_list[indexes[j] + 3 + index_key]] & mask_1) {
+                            key_not_found = index_key;
+                        } else {
                             break;
                         }
                     }
-                    if (was_changed == 2) {
-                        was_changed = 0;
+
+                    if (vals_found == (exp_list[indexes[j] + 6] - 1) && key_not_found != -1) {
+                        good_list_tmp[exp_list[indexes[j] + 3 + key_not_found]] = (exp_list[indexes[j] + key_not_found] == 0);
+                        new_vals[cur_val++] = exp_list[indexes[j] + 3 + key_not_found];
+                    } else if (vals_found == exp_list[indexes[j] + 6]) {
+                        threes_analyze[start + i] |= z;
+                        was_changed = 2;
+                        counter_1++;
+                        if (counter_1 == 8) {
+                            return -1;
+                        }
                         break;
                     }
                 }
-                if (was_changed == 0) {
-                    if (n > max_n) {
-                        max_n = n;
-                    }
+                if (was_changed == 2) {
                     break;
                 }
+            }
+            if (cur_val > max_n) {
+                max_n = cur_val;
             }
             counter_t++;
         }
@@ -1424,7 +1432,7 @@ get_clauses_new(short *expression_list, short *expression_list_new,
 __declspec(dllexport) int
 get_new_expressions(unsigned char *threes_analyze, short *new_expressions,
                     short *full_three, char* exp_mask, int ta_len,
-                    int len_ft, int len_el, int len_fk, int no_double)
+                    int len_ft, int len_el, int len_fk, int no_double, int start)
 {
     int counter;
     int vals_8_one[8];
@@ -1433,7 +1441,6 @@ get_new_expressions(unsigned char *threes_analyze, short *new_expressions,
     int vals_4_0[4];
     int vals_4_1[4];
     int vals_4_2[4];
-    int is_in;
     int val_8[24] = { 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1};
     int val_4[8] = { 0, 0, 0, 1, 1, 0, 1, 1};
 
@@ -1444,7 +1451,7 @@ get_new_expressions(unsigned char *threes_analyze, short *new_expressions,
         index = 0;
         counter = 0;
         for (int z = 1; z < 129; z *= 2) {
-            if (threes_analyze[i] & z) {
+            if (threes_analyze[start + i] & z) {
                 counter++;
             } else {
                 vals_8_one[index] = 1;
