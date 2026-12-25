@@ -898,6 +898,7 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
     int was_d;
     int counter_t;
     int counter_1;
+    int counter_all = 0;
     int len_fk_tmp;
     int cur_val;
     int cur_val_pre;
@@ -918,6 +919,7 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
             if (threes_analyze[start + i] & z) {
                  counter_1++;
                  counter_t++;
+                 counter_all++;
                  continue;
             }
             good_list_tmp = &good_list[i * 8 * len_fk + counter_t * len_fk];
@@ -976,6 +978,7 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
                         } else if (vals_found == exp_list[n_0_exp[j] + 6]) {
                             threes_analyze[start + i] |= z;
                             was_changed = 2;
+                            counter_all++;
                             counter_1++;
                             if (counter_1 == 8) {
                                 return -1;
@@ -1033,6 +1036,7 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
                         threes_analyze[start + i] |= z;
                         was_changed = 2;
                         counter_1++;
+                        counter_all++;
                         if (counter_1 == 8) {
                             return -1;
                         }
@@ -1050,7 +1054,7 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
         }
     }
     printf("Max n: %ld\n", max_n);
-    return 0;
+    return counter_all;
 }
 
 
@@ -1521,12 +1525,12 @@ get_new_expressions(unsigned char *threes_analyze, short *new_expressions,
                     }
                 }
             }
-            if (exp_counter >= 7 * 9950) {
+            if (exp_counter >= 7 * (len_el - 50)) {
                 break;
             }
             //printf("C_E %ld\n", exp_counter);
         }
-        if (exp_counter >= 7 * 9950) {
+        if (exp_counter >= 7 * (len_el - 50)) {
             break;
         }
     }
@@ -1538,73 +1542,81 @@ get_new_expressions(unsigned char *threes_analyze, short *new_expressions,
 
 __declspec(dllexport) int
 get_new_indexes(int *new_indexes_tmp, short *new_expressions, short *expression_new,
-                int exp_new_len, int ni_size)
+                int exp_new_len, int ni_size, int *one_indexes,
+                int *double_indexes, int *three_indexes)
 {
     int is_new;
     int counter_ni = 0;
+    int counter_one = 0;
+    int counter_double = 0;
+    int counter_three = 0;
+
+    for (int exp_indx = 0; exp_indx < exp_new_len * 7; exp_indx += 7) {
+        if (expression_new[exp_indx + 6] == 1) {
+            one_indexes[counter_one++] = exp_indx;
+        } else if (expression_new[exp_indx + 6] == 2) {
+            double_indexes[counter_double++] = exp_indx;
+        } else {
+            three_indexes[counter_three++] = exp_indx;
+        }
+    }
+
 
     for (int new_indx = 0; new_indx < ni_size * 7; new_indx += 7) {
         if (new_expressions[new_indx] == -1) {
             break;
         }
-
         is_new = 1;
-        for (int exp_indx = 0; exp_indx < exp_new_len * 7; exp_indx += 7) {
-            if (expression_new[exp_indx + 6] == 1 && new_expressions[new_indx + 6] == 1) {
-                if (expression_new[exp_indx] == new_expressions[new_indx] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 3]) {
-                    is_new = 0;
+        if (new_expressions[new_indx + 6] > 0) {
+            for (int exp_indx = 0; exp_indx < counter_one; exp_indx++) {
+                for (int k = 0; k < new_expressions[new_indx + 6]; k++) {
+                    if (expression_new[one_indexes[exp_indx]] == new_expressions[new_indx + k] &&
+                        expression_new[one_indexes[exp_indx] + 3] == new_expressions[new_indx + 3 + k]) {
+                        is_new = 0;
+                        break;
+                    }
+                }
+                if (is_new == 0) {
                     break;
                 }
-            } else if (expression_new[exp_indx + 6] == 1 && new_expressions[new_indx + 6] == 2) {
-                if (expression_new[exp_indx] == new_expressions[new_indx] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 3] ||
-                    expression_new[exp_indx] == new_expressions[new_indx + 1] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 4]) {
-                    is_new = 0;
+            }
+        }
+        if (is_new == 0) {
+            continue;
+        }
+        if (new_expressions[new_indx + 6] > 1) {
+            for (int exp_indx = 0; exp_indx < counter_double; exp_indx++) {
+                for (int k = 0; k < new_expressions[new_indx + 6] - 1; k++) {
+                    if (expression_new[double_indexes[exp_indx]] == new_expressions[new_indx + k] &&
+                        expression_new[double_indexes[exp_indx] + 3] == new_expressions[new_indx + 3 + k]) {
+                        for (int d = k + 1; d < new_expressions[new_indx + 6]; d++) {
+                            if (expression_new[double_indexes[exp_indx] + 1] == new_expressions[new_indx + d] &&
+                                expression_new[double_indexes[exp_indx] + 4] == new_expressions[new_indx + 3 + d]) {
+                                is_new = 0;
+                                break;
+                            }
+                        }
+                    }
+                    if (is_new == 0) {
+                        break;
+                    }
+                }
+                if (is_new == 0) {
                     break;
                 }
-            } else if (expression_new[exp_indx + 6] == 2 && new_expressions[new_indx + 6] == 2) {
-                if (expression_new[exp_indx] == new_expressions[new_indx] &&
-                    expression_new[exp_indx + 1] == new_expressions[new_indx + 1] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 3] &&
-                    expression_new[exp_indx + 4] == new_expressions[new_indx + 4]) {
-                    is_new = 0;
-                    break;
-                }
-            } else if (expression_new[exp_indx + 6] == 1 && new_expressions[new_indx + 6] == 3) {
-                if (expression_new[exp_indx] == new_expressions[new_indx] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 3] ||
-                    expression_new[exp_indx] == new_expressions[new_indx + 1] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 4] ||
-                    expression_new[exp_indx] == new_expressions[new_indx + 2] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 5]) {
-                    is_new = 0;
-                    break;
-                }
-            } else if (expression_new[exp_indx + 6] == 2 && new_expressions[new_indx + 6] == 3) {
-                if (expression_new[exp_indx] == new_expressions[new_indx] &&
-                    expression_new[exp_indx + 1] == new_expressions[new_indx + 1] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 3] &&
-                    expression_new[exp_indx + 4] == new_expressions[new_indx + 4] ||
-                    expression_new[exp_indx] == new_expressions[new_indx] &&
-                    expression_new[exp_indx + 1] == new_expressions[new_indx + 2] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 3] &&
-                    expression_new[exp_indx + 4] == new_expressions[new_indx + 5] ||
-                    expression_new[exp_indx] == new_expressions[new_indx + 1] &&
-                    expression_new[exp_indx + 1] == new_expressions[new_indx + 2] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 4] &&
-                    expression_new[exp_indx + 4] == new_expressions[new_indx + 5]) {
-                    is_new = 0;
-                    break;
-                }
-            } else if (expression_new[exp_indx + 6] == 3 && new_expressions[new_indx + 6] == 3) {
-                if (expression_new[exp_indx] == new_expressions[new_indx] &&
-                    expression_new[exp_indx + 1] == new_expressions[new_indx + 1] &&
-                    expression_new[exp_indx + 2] == new_expressions[new_indx + 2] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 3] &&
-                    expression_new[exp_indx + 4] == new_expressions[new_indx + 4] &&
-                    expression_new[exp_indx + 5] == new_expressions[new_indx + 5]) {
+            }
+        }
+        if (is_new == 0) {
+            continue;
+        }
+        if (new_expressions[new_indx + 6] > 2) {
+            for (int exp_indx = 0; exp_indx < counter_three; exp_indx++) {
+                if (expression_new[three_indexes[exp_indx]] == new_expressions[new_indx] &&
+                    expression_new[three_indexes[exp_indx] + 1] == new_expressions[new_indx + 1] &&
+                    expression_new[three_indexes[exp_indx] + 2] == new_expressions[new_indx + 2] &&
+                    expression_new[three_indexes[exp_indx] + 3] == new_expressions[new_indx + 3] &&
+                    expression_new[three_indexes[exp_indx] + 4] == new_expressions[new_indx + 4] &&
+                    expression_new[three_indexes[exp_indx] + 5] == new_expressions[new_indx + 5]) {
                     is_new = 0;
                     break;
                 }
@@ -1617,6 +1629,7 @@ get_new_indexes(int *new_indexes_tmp, short *new_expressions, short *expression_
 
     return counter_ni;
 }
+
 
 __declspec(dllexport) int
 reduce_new_expressions(short *exp_new, int *rem_indexes, int len_en) {
