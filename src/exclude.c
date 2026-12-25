@@ -2,8 +2,8 @@
 
 
 __declspec(dllexport) void
-check_three(long *full_three, short *exp_list, short *two_list, short *three_list,
-            long len_ft, long el_size, long two_size) {
+check_three(int *full_three, short *exp_list, short *two_list, short *three_list,
+            int len_ft, int el_size, int two_size) {
     int counter;
     int was_1;
     int was_2;
@@ -175,12 +175,12 @@ check_three(long *full_three, short *exp_list, short *two_list, short *three_lis
 }
 
 
-__declspec(dllexport) long
+__declspec(dllexport) int
 check_number(short *exp_list, short *pre_list, short *post_list,
              short *possible_list, short *candidate, short *counter_possible,
              short *expected_counter_double, short *best_counter_double,
-             long el_size, long list_size, long len_fk,
-             long pre_arg_size, long post_arg_size, long possible_counter) {
+             int el_size, int list_size, int len_fk,
+             int pre_arg_size, int post_arg_size, int possible_counter) {
     short two[2];
     short two_values[2];
     short one_key[len_fk];
@@ -197,10 +197,15 @@ check_number(short *exp_list, short *pre_list, short *post_list,
     int index_j;
     int cur_a = 0;
     int pl_counter = 0;
-    int counter_a;
     int best_candidate_index = 0;
     int better_counter = 0;
     int better_counter_300 = 0;
+    int best_counter_max = 0;
+    int best_counter_one_max = 0;
+    int was_300 = 0;
+    int was_double_max;
+    int double_max;
+    int one_max;
 
     for (int o = 0; o < 21; o++) {
         best_counter_double[o] = 0;
@@ -212,7 +217,6 @@ check_number(short *exp_list, short *pre_list, short *post_list,
             break;
         }
 
-            //counter_a++;
         for (int j = 0; j < len_fk; j++) {
             is_j_in = 0;
             for (int a = 0; a < pre_arg_size; a++) {
@@ -343,6 +347,16 @@ check_number(short *exp_list, short *pre_list, short *post_list,
                             }
                         }
                     } else {
+//                         if (post_arg_size == 5 && candidate[4] == 244) {
+//                             printf("%ld %ld %ld %ld %ld\n", candidate[0], candidate[1], candidate[2],
+//                                 candidate[3], candidate[4]);
+//                         }
+//                         if (post_arg_size == 5 && candidate[4] == 244)  {
+//                             printf("%ld %ld %ld - %ld %ld %ld %ld\n", exp_list[p * 7], exp_list[p * 7 + 1],
+//                             exp_list[p * 7 +  2], exp_list[p * 7 + 3], exp_list[p * 7 + 4],
+//                             exp_list[p * 7 + 5], exp_list[p * 7 + 6]);
+//                             printf("%ld, %ld\n", one_key_rem, one_val_rem);
+//                         }
                         for (int k = 0; k < 3; k++) {
                             //printf("K: %ld\n", k);
                             if (k == 0) {
@@ -385,12 +399,16 @@ check_number(short *exp_list, short *pre_list, short *post_list,
                                     if (candidate[r] == two[0] && candidate[s] == two[1] &&
                                         possible_list_tmp[r] == two_values[0] &&
                                         possible_list_tmp[s] == two_values[1]) {
-    //                                     if (candidate[pre_arg_size] == 45)  {
-    //                                         printf("%ld %ld %ld - %ld %ld %ld %ld\n", exp_list[p * 7], exp_list[p * 7 + 1],
-    //                                         exp_list[p * 7 +  2], exp_list[p * 7 + 3], exp_list[p * 7 + 4],
-    //                                         exp_list[p * 7 + 5], exp_list[p * 7 + 6]);
-    //                                         printf("%ld, %ld\n", one_key_rem, one_val_rem);
-    //                                     }
+//                                         if (post_arg_size == 5 && candidate[4] == 244)  {
+//                                             printf("%ld %ld %ld - %ld %ld %ld %ld\n", exp_list[p * 7], exp_list[p * 7 + 1],
+//                                             exp_list[p * 7 +  2], exp_list[p * 7 + 3], exp_list[p * 7 + 4],
+//                                             exp_list[p * 7 + 5], exp_list[p * 7 + 6]);
+//                                             printf("%ld, %ld\n", one_key_rem, one_val_rem);
+//                                             printf("%ld %ld %ld %ld %ld - %ld %ld %ld %ld %ld\n", candidate[0], candidate[1], candidate[2],
+//                                                 candidate[3], candidate[4], possible_list_tmp[0],
+//                                                 possible_list_tmp[1], possible_list_tmp[2],
+//                                                 possible_list_tmp[3], possible_list_tmp[4]);
+//                                         }
                                         was_key_in = 0;
 //                                         for (int z = 0; z < len_fk; z++) {
 //                                             if (one_key[z] < 0) {
@@ -477,8 +495,9 @@ check_number(short *exp_list, short *pre_list, short *post_list,
                 if (best_counter_double[20] < counter_double[20]) {
                     //better_counter_300 = 1;
                     better_counter_300 = 1;
+                    was_300 = 1;
                 }
-                if (best_counter_double[20] == counter_double[20]) {
+                if (best_counter_double[20] > 0 && best_counter_double[20] == counter_double[20]) {
                     //better_counter_300 = 1;
                     better_counter++;
                 }
@@ -490,11 +509,31 @@ check_number(short *exp_list, short *pre_list, short *post_list,
 //                     //better_counter_300 = 1;
 //                     better_counter += 2;
 //                 }
+                double_max = 0;
+                one_max = 0;
                 for (int o = 0; o < 20; o++) {
-                    if (counter_double[o] == 2 && best_counter_double[o] < counter_double[o]) {
-                        better_counter++;
+                    if (counter_double[o] == 2) {
+                        double_max = o + 1;
                     }
+                    if (counter_double[o] == 1) {
+                        one_max = o + 1;
+                    }
+//                     if (counter_double[o] == 2 && best_counter_double[o] < counter_double[o]) {
+//                         better_counter++;
+//                         if (o == 0) {
+//                             better_counter++;
+//                         }
+//                         break;
+//                     }
+//                     if (counter_double[o] == 2 && best_counter_max == o) {
+//                         was_double_max = 1;
+//                         better_counter++;
+//                     }
+//                     if (counter_double[o] == 1 && o > best_counter_one_max && was_double_max) {
+//                         better_counter++;
+//                     }
                 }
+//                 printf("MX %ld %ld %ld %ld\n", double_max, one_max, best_counter_max, best_counter_one_max);
 //                 for (int o = 0; o < post_arg_size; o++) {
 //                     printf("%ld ", candidate[o]);
 //                 }
@@ -510,10 +549,25 @@ check_number(short *exp_list, short *pre_list, short *post_list,
                     post_list[pl_counter * post_arg_size + o] = candidate[o];
                 }
                 //if (better_counter_300 == 1 && better_counter > 0 || better_counter > 1) {
-                if (better_counter > 1 || better_counter_300 == 1) {
+                if (better_counter_300 == 1 && best_counter_max < 2 ||
+                    was_300 && (double_max > best_counter_max && double_max > 1 ||
+                    double_max == best_counter_max && one_max > best_counter_one_max &&
+                    double_max > 1) || was_300 == 0 &&
+                    (best_counter_max > 1 || double_max > 1) &&
+                    (double_max > best_counter_max ||
+                    double_max == best_counter_max && one_max > best_counter_one_max)
+                    || was_300 == 0 && best_counter_max <= 1 &&
+                    one_max > best_counter_one_max) {
+                //if (better_counter > 1 || better_counter_300 == 1) {
                     best_candidate_index = pl_counter;
                     for (int o = 0; o < 21; o++) {
                         best_counter_double[o] = counter_double[o];
+                        if (best_counter_double[o] == 2) {
+                            best_counter_max = o + 1;
+                        }
+                        if (best_counter_double[o] == 1) {
+                            best_counter_one_max = o + 1;
+                        }
                     }
                 }
                 pl_counter += 1;
@@ -537,12 +591,12 @@ check_number(short *exp_list, short *pre_list, short *post_list,
 
 
 
-__declspec(dllexport) long
+__declspec(dllexport) int
 check_number_one(short *exp_list, short *pre_list, short *post_list,
                  short *possible_list, short *candidate, short *counter_possible,
                  short *expected_counter_double, short *best_counter_double,
-                 long el_size, long list_size, long len_fk,
-                 long pre_arg_size, long post_arg_size, long possible_counter) {
+                 int el_size, int list_size, int len_fk,
+                 int pre_arg_size, int post_arg_size, int possible_counter) {
     short two[2];
     short two_values[2];
     short two_key_1[len_fk];
@@ -561,7 +615,6 @@ check_number_one(short *exp_list, short *pre_list, short *post_list,
     int index_j;
     int cur_a = 0;
     int pl_counter = 0;
-    int counter_a;
     int best_candidate_index = 0;
     int better_counter = 0;
     int better_counter_300 = 0;
@@ -576,7 +629,6 @@ check_number_one(short *exp_list, short *pre_list, short *post_list,
             break;
         }
 
-            //counter_a++;
         for (int j = 0; j < len_fk; j++) {
             is_j_in = 0;
             for (int a = 0; a < pre_arg_size; a++) {
@@ -832,119 +884,28 @@ check_number_one(short *exp_list, short *pre_list, short *post_list,
 }
 
 
-__declspec(dllexport) long
-exclude_all_step(char *good_list_tmp, long gl_step, long *good_list_debug,
-                 long gld_size, short *exp_list, long el_size)
+__declspec(dllexport) int
+exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
+                char *good_list, int ta_size, short *exp_list, int el_size,
+                int *one_exp_0, int *one_exp_1, int len_ni, int is_three,
+                int *new_exp_fk_0, int *new_exp_fk_1,
+                int *n_0_exp, int *indexes, int start)
 {
-    int j;
-    int index_key;
-    int vals_found = 0;
-    int key_not_found = -1;
-    int key_not_found_full = -1;
-    int was_changed_i = 0;
-    int was_changed = 0;
-    int current_gl_index = 0;
-    int max_n = 0;
-
-    for (int i = 0; i < gld_size / 8; i++) {
-        for (int k = 0; k < gl_step * 8; k++) {
-            good_list_tmp[k] = -1;
-        }
-        for (int p = 0; p < 8; p++) {
-            good_list_tmp[p * gl_step + good_list_debug[i * 8 * 7 + p * 7 + 3]] = good_list_debug[i * 7 * 8 + p * 7];
-            good_list_tmp[p * gl_step + good_list_debug[i * 8 * 7 + p * 7 + 4]] = good_list_debug[i * 7 * 8 + p * 7 + 1];
-            good_list_tmp[p * gl_step + good_list_debug[i * 8 * 7 + p * 7 + 5]] = good_list_debug[i * 7 * 8 + p * 7 + 2];
-        }
-
-        for (int n = 0; n < gl_step; n++) {
-            was_changed = 0;
-            for (int o = 0; o < 8; o++) {
-                if (good_list_debug[i * 8 * 7 + o * 7 + 6] > 0) {
-                    continue;
-                }
-                was_changed_i = 0;
-                for (j = 0; j < el_size; j++) {
-        //             printf("%ld %ld %ld - %ld %ld %ld: %ld\n", exp_list[i * 7], exp_list[i * 7 + 1],
-        //                   exp_list[i * 7 + 2], exp_list[i * 7 + 3], exp_list[i * 7 + 4],
-        //                   exp_list[i * 7 + 5], exp_list[i * 7 + 6]);
-                    vals_found = 0;
-                    key_not_found = -1;
-                    key_not_found_full = -1;
-                    for (index_key = 0; index_key < exp_list[j * 7 + 6]; index_key++) {
-                        if (good_list_tmp[o * gl_step + exp_list[j * 7 + 3 + index_key]] == exp_list[j * 7 + index_key]) {
-                            vals_found++;
-                        }
-                        else if (good_list_tmp[o * gl_step + exp_list[j * 7 + 3 + index_key]] == -1) {
-                            key_not_found = index_key;
-                            key_not_found_full = exp_list[j * 7 + 3 + index_key];
-                        }
-                    }
-
-                    if (vals_found == (exp_list[j * 7 + 6] - 1) && key_not_found != -1) {
-                        //good_list_analyze[i * gl_step + key_not_found] = j;
-                        if (exp_list[j * 7 + key_not_found] == 0) {
-                            good_list_tmp[o * gl_step + key_not_found_full] = 1;
-                        } else {
-                            good_list_tmp[o * gl_step + key_not_found_full] = 0;
-                        }
-                    } else if (vals_found == exp_list[j * 7 + 6]) {
-                        good_list_debug[i * 8 * 7 + o * 7 + 6] = 2;
-                        //good_list_analyze[i * gl_step + 50] = j;
-                    } else {
-                        continue;
-                    }
-                    was_changed = 1;
-                    was_changed_i = 1;
-                    break;
-                }
-
-                if (was_changed_i == 0) {
-                    if (good_list_debug[i * 8 * 7 + o * 7 + 6] < 0) {
-                        for (int j = 0; j < 8; j++) {
-                            if (good_list_debug[(i * 8 + j) * 7 + 6] < 0) {
-                                good_list_debug[(i * 8 + j) * 7 + 6] = 1;
-                            }
-                        }
-                        break;
-                    }
-                }
-            }
-            if (was_changed == 0) {
-                if (max_n < n) {
-                    max_n = n;
-                }
-                break;
-            }
-        }
-    }
-
-    return max_n;
-}
-
-
-__declspec(dllexport) long
-exclude_all_min(unsigned char *threes_analyze, long len_fk, short *full_three,
-                char *good_list, long ta_size, short *exp_list, long el_size,
-                long *one_exp, long len_ni, long is_three,
-                int *new_exp_fk_0, int *new_exp_fk_1)
-{
-    int index_key;
     int vals_found;
     int key_not_found;
-    int key_not_found_full;
     int was_changed;
     int max_n = 0;
-    int is_good_one = 1;
+    int was_d;
     int counter_t;
     int counter_1;
-    int gl_index;
-    int n_0_exp[len_fk * 3 + 90];
-    int indexes[3000];
+    int counter_all = 0;
+    int len_fk_tmp;
+    int cur_val;
+    int cur_val_pre;
     int indexes_counter;
     int n_0_exp_counter;
-    int n_0_exp_counter_tmp;
-    //int *n_0_exp;
     char *good_list_tmp;
+    int new_vals[len_fk];
     unsigned char mask_0 = 1;
     unsigned char mask_1 = 1 << 1;
     unsigned char mask_2 = 1 << 2;
@@ -955,9 +916,10 @@ exclude_all_min(unsigned char *threes_analyze, long len_fk, short *full_three,
         counter_t = 0;
         counter_1 = 0;
         for (int z = 1; z < 129; z *= 2) {
-            if (threes_analyze[i] & z) {
+            if (threes_analyze[start + i] & z) {
                  counter_1++;
                  counter_t++;
+                 counter_all++;
                  continue;
             }
             good_list_tmp = &good_list[i * 8 * len_fk + counter_t * len_fk];
@@ -969,25 +931,37 @@ exclude_all_min(unsigned char *threes_analyze, long len_fk, short *full_three,
                 good_list_tmp[full_three[i * 3 + 1]] = (counter_t & mask_1) >> 1;
                 good_list_tmp[full_three[i * 3 + 2]] = (counter_t & mask_0);
             }
-
+            cur_val = 0;
+            for (int t = 0; t < len_fk; t++) {
+                if (good_list_tmp[t] != 2) {
+                    new_vals[cur_val++] = t;
+                }
+            }
+            cur_val_pre = 0;
             if (len_ni > 0) {
+                cur_val_pre = cur_val;
                 was_changed = 0;
-                for (int t = 0; t < len_fk; t++) {
-                    if (good_list_tmp[t] == 2) {
-                        continue;
-                    }
+                for (int t = 0; t < cur_val; t++) {
                     n_0_exp_counter = 0;
-                    for (int j = 0; j < len_fk; j++) {
-                        if (one_exp[t * len_fk + j] != -1) {
-                            n_0_exp[n_0_exp_counter++] = 7 * one_exp[t * len_fk + j];
-                        } else {
-                            break;
+                    if (good_list_tmp[new_vals[t]] == 0) {
+                        for (int j = 0; j < len_fk * 10; j++) {
+                            if (one_exp_0[new_vals[t] * len_fk * 10 + j] == -1) {
+                                break;
+                            }
+                            n_0_exp[n_0_exp_counter++] = 7 * one_exp_0[new_vals[t] * len_fk * 10 + j];
+                        }
+                    } else {
+                        for (int j = 0; j < len_fk * 10; j++) {
+                            if (one_exp_1[new_vals[t] * len_fk * 10 + j] == -1) {
+                                break;
+                            }
+                            n_0_exp[n_0_exp_counter++] = 7 * one_exp_1[new_vals[t] * len_fk * 10 + j];
                         }
                     }
                     for (int j = 0; j < n_0_exp_counter; j++) {
                         vals_found = 0;
                         key_not_found = -1;
-                        for (index_key = 0; index_key < exp_list[n_0_exp[j] + 6]; index_key++) {
+                        for (int index_key = 0; index_key < exp_list[n_0_exp[j] + 6]; index_key++) {
                             if (good_list_tmp[exp_list[n_0_exp[j] + 3 + index_key]] == exp_list[n_0_exp[j] + index_key]) {
                                 vals_found++;
                             } else if (good_list_tmp[exp_list[n_0_exp[j] + 3 + index_key]] & mask_1) {
@@ -1000,9 +974,11 @@ exclude_all_min(unsigned char *threes_analyze, long len_fk, short *full_three,
                         if (vals_found == (exp_list[n_0_exp[j] + 6] - 1) && key_not_found != -1) {
                             good_list_tmp[exp_list[n_0_exp[j] + 3 + key_not_found]] = (exp_list[n_0_exp[j] + key_not_found] == 0);
                             was_changed = 1;
+                            new_vals[cur_val++] = exp_list[n_0_exp[j] + 3 + key_not_found];
                         } else if (vals_found == exp_list[n_0_exp[j] + 6]) {
-                            threes_analyze[i] |= z;
+                            threes_analyze[start + i] |= z;
                             was_changed = 2;
+                            counter_all++;
                             counter_1++;
                             if (counter_1 == 8) {
                                 return -1;
@@ -1010,7 +986,6 @@ exclude_all_min(unsigned char *threes_analyze, long len_fk, short *full_three,
                             break;
                         }
                     }
-
                     if (was_changed == 2) {
                         was_changed = 0;
                         break;
@@ -1022,71 +997,64 @@ exclude_all_min(unsigned char *threes_analyze, long len_fk, short *full_three,
                 }
             }
 
-            for (int n = 0; n < len_fk; n++) {
-                was_changed = 0;
-                for (int t = 0; t < len_fk; t++) {
-                    if (good_list_tmp[t] == 2) {
-                        continue;
+            was_changed = 0;
+            for (int t = cur_val_pre; t < cur_val; t++) {
+                indexes_counter = 0;
+                if (good_list_tmp[new_vals[t]] == 0) {
+                    for (int f = 0; f < len_fk * 4; f++) {
+                        if (new_exp_fk_0[new_vals[t] * len_fk * 4 + f] == -1) {
+                            break;
+                        }
+                        indexes[indexes_counter++] = 7 * new_exp_fk_0[new_vals[t] * len_fk * 4 + f];
                     }
-                    indexes_counter = 0;
-                    if (good_list_tmp[t] == 0) {
-                        for (int f = 0; f < 1000; f++) {
-                            if (new_exp_fk_0[t * 1000 + f] == -1) {
-                                break;
-                            }
-                            indexes[indexes_counter++] = 7 * new_exp_fk_0[t * 1000 + f];
+                } else {
+                    for (int f = 0; f < len_fk * 4; f++) {
+                        if (new_exp_fk_1[new_vals[t] * len_fk * 4 + f] == -1) {
+                            break;
                         }
-                    } else {
-                        for (int f = 0; f < 1000; f++) {
-                            if (new_exp_fk_1[t * 1000 + f] == -1) {
-                                break;
-                            }
-                            indexes[indexes_counter++] = 7 * new_exp_fk_1[t * 1000 + f];
-                        }
+                        indexes[indexes_counter++] = 7 * new_exp_fk_1[new_vals[t] * len_fk * 4 + f];
                     }
-                    for (int j = 0; j < indexes_counter; j++) {
-                        vals_found = 0;
-                        key_not_found = -1;
-                        for (index_key = 0; index_key < exp_list[indexes[j] + 6]; index_key++) {
-                            if (good_list_tmp[exp_list[indexes[j] + 3 + index_key]] == exp_list[indexes[j] + index_key]) {
-                                vals_found++;
-                            } else if (good_list_tmp[exp_list[indexes[j] + 3 + index_key]] & mask_1) {
-                                key_not_found = index_key;
-                            } else {
-                                break;
-                            }
-                        }
 
-                        if (vals_found == (exp_list[indexes[j] + 6] - 1) && key_not_found != -1) {
-                            good_list_tmp[exp_list[indexes[j] + 3 + key_not_found]] = (exp_list[indexes[j] + key_not_found] == 0);
-                            was_changed = 1;
-                        } else if (vals_found == exp_list[indexes[j] + 6]) {
-                            threes_analyze[i] |= z;
-                            was_changed = 2;
-                            counter_1++;
-                            if (counter_1 == 8) {
-                                return -1;
-                            }
+                }
+                for (int j = 0; j < indexes_counter; j++) {
+                    vals_found = 0;
+                    key_not_found = -1;
+                    for (int index_key = 0; index_key < exp_list[indexes[j] + 6]; index_key++) {
+                        if (good_list_tmp[exp_list[indexes[j] + 3 + index_key]] == exp_list[indexes[j] + index_key]) {
+                            vals_found++;
+                        } else if (good_list_tmp[exp_list[indexes[j] + 3 + index_key]] & mask_1) {
+                            key_not_found = index_key;
+                        } else {
                             break;
                         }
                     }
-                    if (was_changed == 2) {
-                        was_changed = 0;
+
+                    if (vals_found == (exp_list[indexes[j] + 6] - 1) && key_not_found != -1) {
+                        good_list_tmp[exp_list[indexes[j] + 3 + key_not_found]] = (exp_list[indexes[j] + key_not_found] == 0);
+                        new_vals[cur_val++] = exp_list[indexes[j] + 3 + key_not_found];
+                    } else if (vals_found == exp_list[indexes[j] + 6]) {
+                        threes_analyze[start + i] |= z;
+                        was_changed = 2;
+                        counter_1++;
+                        counter_all++;
+                        if (counter_1 == 8) {
+                            return -1;
+                        }
                         break;
                     }
                 }
-                if (was_changed == 0) {
-                    if (n > max_n) {
-                        max_n = n;
-                    }
+                if (was_changed == 2) {
                     break;
                 }
+            }
+            if (cur_val > max_n) {
+                max_n = cur_val;
             }
             counter_t++;
         }
     }
     printf("Max n: %ld\n", max_n);
-    return 0;
+    return counter_all;
 }
 
 
@@ -1146,8 +1114,8 @@ int check_one_o(unsigned char threes_analyze_i, int *one_list, int *val,
 
 
 unsigned char
-check_one(unsigned char *threes_analyze, long *val_v, long len_fk,
-          long ta_index, short *three_t, long *indexes)
+check_one(unsigned char *threes_analyze, int *val_v, int len_fk,
+          int ta_index, short *three_t, int *indexes)
 {
     int three_i;
     int three_in_v_1;
@@ -1271,13 +1239,13 @@ check_one(unsigned char *threes_analyze, long *val_v, long len_fk,
 }
 
 
-__declspec(dllexport) long
-clean_three(unsigned char *threes_analyze, long ta_index, long len_fk,
-            long *indexes, short *three_t)
+__declspec(dllexport) int
+clean_three(unsigned char *threes_analyze, int ta_index,
+            int len_fk, int *indexes, short *three_t)
 {
     int counter_clean = 0;
     int i = -1;
-    long val_v[8] = { -1, -1, -1, -1, -1, -1, -1, -1};
+    int val_v[8] = { -1, -1, -1, -1, -1, -1, -1, -1};
     unsigned char result;
 
     for (int z = 1; z < 129; z *= 2) {
@@ -1308,10 +1276,10 @@ clean_three(unsigned char *threes_analyze, long ta_index, long len_fk,
 }
 
 
-__declspec(dllexport) long
-clean_threes(unsigned char *threes_analyze, long start, long len_fk,
-             long *indexes, short *full_three, long len_ft,
-             long *double_list, long *tmp_keys, long *three_in_d)
+__declspec(dllexport) int
+clean_threes(unsigned char *threes_analyze, int start, int len_fk,
+             int *indexes, short *full_three, int len_ft,
+             int *double_list, int *tmp_keys, int *three_in_d)
 {
     int counter_clean = 0;
     int counter_clean_t = 0;
@@ -1333,8 +1301,8 @@ clean_threes(unsigned char *threes_analyze, long start, long len_fk,
 }
 
 
-__declspec(dllexport) long
-get_full_three(short *full_three, long len_fk)
+__declspec(dllexport) int
+get_full_three(short *full_three, int len_fk)
 {
     int ft_index = 0;
     int is_in = 0;
@@ -1357,7 +1325,7 @@ get_full_three(short *full_three, long len_fk)
 
 
 __declspec(dllexport) int
-get_threes_analyze(unsigned char *threes_analyze, short *full_three, long len_ft) {
+get_threes_analyze(unsigned char *threes_analyze, short *full_three, int len_ft) {
     int clean_len = 0;
     int counter = 0;
 
@@ -1381,9 +1349,9 @@ get_threes_analyze(unsigned char *threes_analyze, short *full_three, long len_ft
 }
 
 
-__declspec(dllexport) long
+__declspec(dllexport) int
 get_clauses_new(short *expression_list, short *expression_list_new,
-                long *tmp_final_good, long *full_key, long len_el, long len_fk)
+                int *tmp_final_good, int *full_key, int len_el, int len_fk)
 {
     short not_good_key[3];
     short not_good_val[3];
@@ -1451,6 +1419,14 @@ get_clauses_new(short *expression_list, short *expression_list_new,
             expression_list_new[cur_indx * 7 + j] = candidate[j];
         }
         expression_list_new[cur_indx * 7 + 6] = candidate[6];
+//         if (candidate[6] == 1) {
+//             printf("%ld\n", cur_not);
+//             printf("%ld %ld %ld - %ld %ld %ld - %ld\n", candidate[0], candidate[1], candidate[2],
+//                 candidate[3], candidate[4], candidate[5], candidate[6]);
+//             printf("%ld %ld %ld - %ld %ld %ld - %ld\n", expression_list[i * 7], expression_list[i * 7 + 1],
+//                 expression_list[i * 7 + 2], expression_list[i * 7 + 3], expression_list[i * 7 + 4],
+//                 expression_list[i * 7 + 5], expression_list[i * 7 + 6]);
+//         }
         cur_indx++;
     }
 
@@ -1458,8 +1434,9 @@ get_clauses_new(short *expression_list, short *expression_list_new,
 }
 
 __declspec(dllexport) int
-get_new_expressions(unsigned char *threes_analyze, short *new_expressions, short *full_three,
-                    char* exp_mask, long ta_len, long len_ft, long len_el, long len_fk)
+get_new_expressions(unsigned char *threes_analyze, short *new_expressions,
+                    short *full_three, char* exp_mask, int ta_len,
+                    int len_ft, int len_el, int len_fk, int no_double, int start)
 {
     int counter;
     int vals_8_one[8];
@@ -1468,7 +1445,6 @@ get_new_expressions(unsigned char *threes_analyze, short *new_expressions, short
     int vals_4_0[4];
     int vals_4_1[4];
     int vals_4_2[4];
-    int is_in;
     int val_8[24] = { 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1};
     int val_4[8] = { 0, 0, 0, 1, 1, 0, 1, 1};
 
@@ -1479,12 +1455,27 @@ get_new_expressions(unsigned char *threes_analyze, short *new_expressions, short
         index = 0;
         counter = 0;
         for (int z = 1; z < 129; z *= 2) {
-            if (threes_analyze[i] & z) {
+            if (threes_analyze[start + i] & z) {
                 counter++;
             } else {
                 vals_8_one[index] = 1;
             }
             index++;
+        }
+        if (counter == 1 && no_double == 1) {
+            for (int z = 0; z < 8; z++) {
+                if (vals_8_one[z] == 0) {
+                    new_expressions[exp_counter] = val_8[z * 3];
+                    new_expressions[exp_counter + 1] = val_8[z * 3 + 1];
+                    new_expressions[exp_counter + 2] = val_8[z * 3 + 2];
+                    new_expressions[exp_counter + 3] = full_three[i * 3];
+                    new_expressions[exp_counter + 4] = full_three[i * 3 + 1];
+                    new_expressions[exp_counter + 5] = full_three[i * 3 + 2];
+                    new_expressions[exp_counter + 6] = 3;
+                    exp_counter += 7;
+                    break;
+                }
+            }
         }
         if (counter >= 2) {
             for (int z = 0; z < 4; z++) {
@@ -1534,12 +1525,12 @@ get_new_expressions(unsigned char *threes_analyze, short *new_expressions, short
                     }
                 }
             }
-            if (exp_counter >= 7 * 950) {
+            if (exp_counter >= 7 * (len_el - 50)) {
                 break;
             }
             //printf("C_E %ld\n", exp_counter);
         }
-        if (exp_counter >= 7 * 950) {
+        if (exp_counter >= 7 * (len_el - 50)) {
             break;
         }
     }
@@ -1551,39 +1542,81 @@ get_new_expressions(unsigned char *threes_analyze, short *new_expressions, short
 
 __declspec(dllexport) int
 get_new_indexes(int *new_indexes_tmp, short *new_expressions, short *expression_new,
-                long exp_new_len)
+                int exp_new_len, int ni_size, int *one_indexes,
+                int *double_indexes, int *three_indexes)
 {
     int is_new;
     int counter_ni = 0;
+    int counter_one = 0;
+    int counter_double = 0;
+    int counter_three = 0;
 
-    for (int new_indx = 0; new_indx < 10000 * 7; new_indx += 7) {
+    for (int exp_indx = 0; exp_indx < exp_new_len * 7; exp_indx += 7) {
+        if (expression_new[exp_indx + 6] == 1) {
+            one_indexes[counter_one++] = exp_indx;
+        } else if (expression_new[exp_indx + 6] == 2) {
+            double_indexes[counter_double++] = exp_indx;
+        } else {
+            three_indexes[counter_three++] = exp_indx;
+        }
+    }
+
+
+    for (int new_indx = 0; new_indx < ni_size * 7; new_indx += 7) {
         if (new_expressions[new_indx] == -1) {
             break;
         }
-
         is_new = 1;
-        for (int exp_indx = 0; exp_indx < exp_new_len * 7; exp_indx += 7) {
-            if (expression_new[exp_indx + 6] == 1) {
-                if (expression_new[exp_indx] == new_expressions[new_indx] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 3]) {
-                    is_new = 0;
+        if (new_expressions[new_indx + 6] > 0) {
+            for (int exp_indx = 0; exp_indx < counter_one; exp_indx++) {
+                for (int k = 0; k < new_expressions[new_indx + 6]; k++) {
+                    if (expression_new[one_indexes[exp_indx]] == new_expressions[new_indx + k] &&
+                        expression_new[one_indexes[exp_indx] + 3] == new_expressions[new_indx + 3 + k]) {
+                        is_new = 0;
+                        break;
+                    }
+                }
+                if (is_new == 0) {
                     break;
                 }
-            } else if (expression_new[exp_indx + 6] == 2) {
-                if (expression_new[exp_indx] == new_expressions[new_indx] &&
-                    expression_new[exp_indx + 1] == new_expressions[new_indx + 1] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 3] &&
-                    expression_new[exp_indx + 4] == new_expressions[new_indx + 4]) {
-                    is_new = 0;
+            }
+        }
+        if (is_new == 0) {
+            continue;
+        }
+        if (new_expressions[new_indx + 6] > 1) {
+            for (int exp_indx = 0; exp_indx < counter_double; exp_indx++) {
+                for (int k = 0; k < new_expressions[new_indx + 6] - 1; k++) {
+                    if (expression_new[double_indexes[exp_indx]] == new_expressions[new_indx + k] &&
+                        expression_new[double_indexes[exp_indx] + 3] == new_expressions[new_indx + 3 + k]) {
+                        for (int d = k + 1; d < new_expressions[new_indx + 6]; d++) {
+                            if (expression_new[double_indexes[exp_indx] + 1] == new_expressions[new_indx + d] &&
+                                expression_new[double_indexes[exp_indx] + 4] == new_expressions[new_indx + 3 + d]) {
+                                is_new = 0;
+                                break;
+                            }
+                        }
+                    }
+                    if (is_new == 0) {
+                        break;
+                    }
+                }
+                if (is_new == 0) {
                     break;
                 }
-            } else {
-                if (expression_new[exp_indx] == new_expressions[new_indx] &&
-                    expression_new[exp_indx + 1] == new_expressions[new_indx + 1] &&
-                    expression_new[exp_indx + 2] == new_expressions[new_indx + 2] &&
-                    expression_new[exp_indx + 3] == new_expressions[new_indx + 3] &&
-                    expression_new[exp_indx + 4] == new_expressions[new_indx + 4] &&
-                    expression_new[exp_indx + 5] == new_expressions[new_indx + 5]) {
+            }
+        }
+        if (is_new == 0) {
+            continue;
+        }
+        if (new_expressions[new_indx + 6] > 2) {
+            for (int exp_indx = 0; exp_indx < counter_three; exp_indx++) {
+                if (expression_new[three_indexes[exp_indx]] == new_expressions[new_indx] &&
+                    expression_new[three_indexes[exp_indx] + 1] == new_expressions[new_indx + 1] &&
+                    expression_new[three_indexes[exp_indx] + 2] == new_expressions[new_indx + 2] &&
+                    expression_new[three_indexes[exp_indx] + 3] == new_expressions[new_indx + 3] &&
+                    expression_new[three_indexes[exp_indx] + 4] == new_expressions[new_indx + 4] &&
+                    expression_new[three_indexes[exp_indx] + 5] == new_expressions[new_indx + 5]) {
                     is_new = 0;
                     break;
                 }
@@ -1595,4 +1628,41 @@ get_new_indexes(int *new_indexes_tmp, short *new_expressions, short *expression_
     }
 
     return counter_ni;
+}
+
+
+__declspec(dllexport) int
+reduce_new_expressions(short *exp_new, int *rem_indexes, int len_en) {
+    int double_exp[len_en];
+    int de_index = 0;
+    int re_index = 0;
+
+    for (int i = 0; i < len_en; i++) {
+        if (exp_new[i * 7 + 6] == 2) {
+            double_exp[de_index++] = i;
+        }
+    }
+    for (int i = 0; i < len_en; i++) {
+        if (exp_new[i * 7 + 6] == 3) {
+            for (int j = 0; j < de_index; j++) {
+                if (exp_new[double_exp[j] * 7] == exp_new[i * 7] &&
+                    exp_new[double_exp[j] * 7 + 1] == exp_new[i * 7 + 1] &&
+                    exp_new[double_exp[j] * 7 + 3] == exp_new[i * 7 + 3] &&
+                    exp_new[double_exp[j] * 7 + 4] == exp_new[i * 7 + 4] ||
+                    exp_new[double_exp[j] * 7] == exp_new[i * 7] &&
+                    exp_new[double_exp[j] * 7 + 1] == exp_new[i * 7 + 2] &&
+                    exp_new[double_exp[j] * 7 + 3] == exp_new[i * 7 + 3] &&
+                    exp_new[double_exp[j] * 7 + 4] == exp_new[i * 7 + 5] ||
+                    exp_new[double_exp[j] * 7] == exp_new[i * 7 + 1] &&
+                    exp_new[double_exp[j] * 7 + 1] == exp_new[i * 7 + 2] &&
+                    exp_new[double_exp[j] * 7 + 3] == exp_new[i * 7 + 4] &&
+                    exp_new[double_exp[j] * 7 + 4] == exp_new[i * 7 + 5]) {
+                    rem_indexes[re_index++] = i;
+                    break;
+                }
+            }
+        }
+    }
+
+    return re_index;
 }
