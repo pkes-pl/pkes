@@ -887,7 +887,7 @@ check_number_one(short *exp_list, short *pre_list, short *post_list,
 __declspec(dllexport) int
 exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
                 int ta_size, short *exp_list, int el_size, int *exp_0,
-                int *exp_1, int *indexes, int start)
+                int *exp_1, int *indexes, int start, int is_two)
 {
     int vals_found;
     int key_not_found;
@@ -895,8 +895,10 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
     int max_n = 0;
     int counter_t;
     int counter_1;
+    int counter_1_full = 8;
     int counter_all = 0;
     int cur_val;
+    int range = 129;
     int indexes_counter;
     int new_vals[len_fk];
     char good_list_tmp[len_fk];
@@ -904,12 +906,17 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
     unsigned char mask_1 = 1 << 1;
     unsigned char mask_2 = 1 << 2;
 
+    if (is_two == 1) {
+        range = 9;
+        counter_1_full = 4;
+    }
+
     //printf("len_fk %ld\n", len_fk);
     for (int i = 0; i < ta_size; i++) {
         //printf("II %ld\n", i);
         counter_t = 0;
         counter_1 = 0;
-        for (int z = 1; z < 129; z *= 2) {
+        for (int z = 1; z < range; z *= 2) {
             if (threes_analyze[start + i] & z) {
                  counter_1++;
                  counter_t++;
@@ -920,12 +927,19 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
             for (int k = 0; k < len_fk; k++) {
                 good_list_tmp[k] = 2;
             }
-            good_list_tmp[full_three[i * 3]] = (counter_t & mask_2) >> 2;
-            good_list_tmp[full_three[i * 3 + 1]] = (counter_t & mask_1) >> 1;
-            good_list_tmp[full_three[i * 3 + 2]] = (counter_t & mask_0);
-            new_vals[cur_val++] = full_three[i * 3];
-            new_vals[cur_val++] = full_three[i * 3 + 1];
-            new_vals[cur_val++] = full_three[i * 3 + 2];
+            if (is_two == 0) {
+                good_list_tmp[full_three[i * 3]] = (counter_t & mask_2) >> 2;
+                good_list_tmp[full_three[i * 3 + 1]] = (counter_t & mask_1) >> 1;
+                good_list_tmp[full_three[i * 3 + 2]] = (counter_t & mask_0);
+                new_vals[cur_val++] = full_three[i * 3];
+                new_vals[cur_val++] = full_three[i * 3 + 1];
+                new_vals[cur_val++] = full_three[i * 3 + 2];
+            } else {
+                good_list_tmp[full_three[i * 2]] = (counter_t & mask_1) >> 1;
+                good_list_tmp[full_three[i * 2 + 1]] = (counter_t & mask_0);
+                new_vals[cur_val++] = full_three[i * 2];
+                new_vals[cur_val++] = full_three[i * 2 + 1];
+            }
 
             was_changed = 0;
             for (int t = 0; t < cur_val; t++) {
@@ -967,7 +981,7 @@ exclude_all_min(unsigned char *threes_analyze, int len_fk, short *full_three,
                         was_changed = 2;
                         counter_1++;
                         counter_all++;
-                        if (counter_1 == 8) {
+                        if (counter_1 == counter_1_full) {
                             return -1;
                         }
                         break;
@@ -992,7 +1006,7 @@ __declspec(dllexport) int
 exclude_all_min_mem(unsigned char *threes_analyze, int len_fk, short *full_three,
                     char *good_list, int ta_size, short *exp_list, int el_size,
                     int *exp_0, int *exp_1, int len_ni, int is_three, int *new_exp_0,
-                    int *new_exp_1, int *new_exp, int *indexes, int start)
+                    int *new_exp_1, int *new_exp, int *indexes, int start, int is_two)
 {
     int vals_found;
     int key_not_found;
@@ -1000,37 +1014,49 @@ exclude_all_min_mem(unsigned char *threes_analyze, int len_fk, short *full_three
     int max_n = 0;
     int counter_t;
     int counter_1;
+    int counter_1_full = 8;
     int counter_all = 0;
     int cur_val;
     int cur_val_pre;
     int indexes_counter;
     int new_exp_counter;
     int new_vals[len_fk];
+    int range = 129;
     char *good_list_tmp;
     unsigned char mask_0 = 1;
     unsigned char mask_1 = 1 << 1;
     unsigned char mask_2 = 1 << 2;
+
+    if (is_two == 1) {
+        range = 9;
+        counter_1_full = 4;
+    }
 
     //printf("len_fk %ld\n", len_fk);
     for (int i = 0; i < ta_size; i++) {
         //printf("II %ld\n", i);
         counter_t = 0;
         counter_1 = 0;
-        for (int z = 1; z < 129; z *= 2) {
+        for (int z = 1; z < range; z *= 2) {
             if (threes_analyze[start + i] & z) {
                  counter_1++;
                  counter_t++;
                  counter_all++;
                  continue;
             }
-            good_list_tmp = &good_list[i * 8 * len_fk + counter_t * len_fk];
+            good_list_tmp = &good_list[i * counter_1_full * len_fk + counter_t * len_fk];
             if (is_three == 1) {
                 for (int k = 0; k < len_fk; k++) {
                     good_list_tmp[k] = 2;
                 }
-                good_list_tmp[full_three[i * 3]] = (counter_t & mask_2) >> 2;
-                good_list_tmp[full_three[i * 3 + 1]] = (counter_t & mask_1) >> 1;
-                good_list_tmp[full_three[i * 3 + 2]] = (counter_t & mask_0);
+                if (is_two == 0) {
+                    good_list_tmp[full_three[i * 3]] = (counter_t & mask_2) >> 2;
+                    good_list_tmp[full_three[i * 3 + 1]] = (counter_t & mask_1) >> 1;
+                    good_list_tmp[full_three[i * 3 + 2]] = (counter_t & mask_0);
+                } else {
+                    good_list_tmp[full_three[i * 2]] = (counter_t & mask_1) >> 1;
+                    good_list_tmp[full_three[i * 2 + 1]] = (counter_t & mask_0);
+                }
             }
             cur_val = 0;
             for (int t = 0; t < len_fk; t++) {
@@ -1082,7 +1108,7 @@ exclude_all_min_mem(unsigned char *threes_analyze, int len_fk, short *full_three
                             was_changed = 2;
                             counter_all++;
                             counter_1++;
-                            if (counter_1 == 8) {
+                            if (counter_1 == counter_1_full) {
                                 return -1;
                             }
                             break;
@@ -1104,17 +1130,17 @@ exclude_all_min_mem(unsigned char *threes_analyze, int len_fk, short *full_three
                 indexes_counter = 0;
                 if (good_list_tmp[new_vals[t]] == 0) {
                     for (int f = 0; f < len_fk * 10; f++) {
-                        if (new_exp_0[new_vals[t] * len_fk * 10 + f] == -1) {
+                        if (exp_0[new_vals[t] * len_fk * 10 + f] == -1) {
                             break;
                         }
-                        indexes[indexes_counter++] = 7 * new_exp_0[new_vals[t] * len_fk * 10 + f];
+                        indexes[indexes_counter++] = 7 * exp_0[new_vals[t] * len_fk * 10 + f];
                     }
                 } else {
                     for (int f = 0; f < len_fk * 10; f++) {
-                        if (new_exp_1[new_vals[t] * len_fk * 10 + f] == -1) {
+                        if (exp_1[new_vals[t] * len_fk * 10 + f] == -1) {
                             break;
                         }
-                        indexes[indexes_counter++] = 7 * new_exp_1[new_vals[t] * len_fk * 10 + f];
+                        indexes[indexes_counter++] = 7 * exp_1[new_vals[t] * len_fk * 10 + f];
                     }
 
                 }
@@ -1139,7 +1165,7 @@ exclude_all_min_mem(unsigned char *threes_analyze, int len_fk, short *full_three
                         was_changed = 2;
                         counter_1++;
                         counter_all++;
-                        if (counter_1 == 8) {
+                        if (counter_1 == counter_1_full) {
                             return -1;
                         }
                         break;
@@ -1415,10 +1441,26 @@ get_full_three(short *full_three, int len_fk)
                 full_three[ft_index * 3] = i;
                 full_three[ft_index * 3 + 1] = j;
                 full_three[ft_index * 3 + 2] = k;
-                //printf("%ld %ld %ld\n", full_three[ft_index * 3], full_three[ft_index * 3 + 1],
-                //    full_three[ft_index * 3 + 2]);
                 ft_index++;
             }
+        }
+    }
+
+    return ft_index;
+}
+
+
+__declspec(dllexport) int
+get_full_two(short *full_two, int len_fk)
+{
+    int ft_index = 0;
+    int is_in = 0;
+
+    for (int i = 0; i < len_fk - 1; i++) {
+        for (int j = i + 1; j < len_fk; j++) {
+            full_two[ft_index * 2] = i;
+            full_two[ft_index * 2 + 1] = j;
+            ft_index++;
         }
     }
 
@@ -1534,6 +1576,54 @@ get_clauses_new(short *expression_list, short *expression_list_new,
 
     return cur_indx;
 }
+
+__declspec(dllexport) int
+get_new_expressions_two(unsigned char *threes_analyze, short *new_expressions,
+                        short *full_three, char* exp_mask, int ta_len,
+                        int len_ft, int len_el, int len_fk, int no_double, int start)
+{
+    int counter;
+    int vals_4_one[4];
+    int index;
+    int exp_counter = 0;
+    int val_4[8] = { 0, 0, 0, 1, 1, 0, 1, 1};
+
+    for (int i = 0; i < ta_len; i++) {
+        for (int z = 0; z < 4; z++) {
+            vals_4_one[z] = 0;
+        }
+        index = 0;
+        counter = 0;
+        for (int z = 1; z < 9; z *= 2) {
+            if (threes_analyze[start + i] & z) {
+                counter++;
+            } else {
+                vals_4_one[index] = 1;
+            }
+            index++;
+        }
+        if (counter > 0) {
+            for (int z = 0; z < 4; z++) {
+                if (vals_4_one[z] == 0) {
+                    new_expressions[exp_counter] = val_4[z * 2];
+                    new_expressions[exp_counter + 1] = val_4[z * 2 + 1];
+                    new_expressions[exp_counter + 3] = full_three[i * 2];
+                    new_expressions[exp_counter + 4] = full_three[i * 2 + 1];
+                    new_expressions[exp_counter + 6] = 2;
+                    exp_counter += 7;
+                    break;
+                }
+            }
+        }
+        if (exp_counter >= 7 * (len_el - 50)) {
+            break;
+        }
+    }
+    //printf("C_E %ld\n", exp_counter / 7);
+
+    return exp_counter / 7;
+}
+
 
 __declspec(dllexport) int
 get_new_expressions(unsigned char *threes_analyze, short *new_expressions,
