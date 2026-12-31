@@ -1186,6 +1186,143 @@ exclude_all_min_mem(unsigned char *threes_analyze, int len_fk, short *full_three
 }
 
 
+int check_one_o_for_two(unsigned char threes_analyze_i, int *one_list, int *val,
+                        int three_i, int three_in_v_1, int three_in_1,
+                        int three_not_in, int ta_index) {
+    int was_in = 0;
+    int val_c_three_in_1 = -1;
+    int val_c_three_not_in = -1;
+    int val_three_in_v_1 = val[three_in_v_1];
+    int val_4[8] = { 0, 0, 0, 1, 1, 0, 1, 1};
+    int one_tmp[2] = { -1, -1};
+
+    for (int z = 1; z < 9; z *= 2) {
+        if (threes_analyze_i & z) {
+            three_in_1 += 2;
+            three_not_in += 2;
+            continue;
+        }
+        val_c_three_in_1 = val_4[three_in_1];
+        val_c_three_not_in = val_4[three_not_in];
+        three_in_1 += 2;
+        three_not_in += 2;
+        if (val_c_three_in_1 == val_three_in_v_1) {
+            was_in = 1;
+            one_tmp[val_c_three_not_in] = 1;
+        }
+    }
+    if (was_in == 0) {
+        return 1;
+    }
+    //printf("thif1 %ld\n", three_not_in_f_1);
+    if (one_list[0] == 0) {
+        one_list[0] = -1;
+        one_list[1] = one_tmp[0];
+        one_list[2] = one_tmp[1];
+    } else {
+        if (one_tmp[0] == -1) {
+            one_list[1] = one_tmp[0];
+        }
+        if (one_tmp[1] == -1) {
+            one_list[2] = one_tmp[1];
+        }
+        if (one_list[1] == -1 && one_list[2] == -1) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+
+unsigned char
+check_one_for_two(unsigned char *threes_analyze, int *val_v, int len_fk,
+                  int ta_index, short *three_t, int *indexes)
+{
+    int three_i;
+    int three_in_v_1;
+    int three_in_1;
+    int three_not_in;
+    int counter_z;
+    int val_t[8];
+    int one_list[12];
+    unsigned char mask_0 = 1;
+    unsigned char mask_1 = 1 << 1;
+    unsigned char zero = 0;
+    unsigned char result = 0;
+    //printf("%ld", val_v);
+    for (int z = 0; z < 4; z++) {
+        if (val_v[z] != -1) {
+            val_t[z * 2] = (val_v[z] & mask_1) >> 1;
+            val_t[z * 2 + 1] = (val_v[z] & mask_0);
+        }
+    }
+    for (int indx_one = 0; indx_one < len_fk; indx_one++) {
+        if (indx_one == three_t[0] || indx_one == three_t[1]) {
+            continue;
+        }
+        for (int g = 0; g < 12; g++) {
+            one_list[g] = 0;
+        }
+        for (int k = 0; k < 2; k++) {
+            if (indx_one < three_t[0]) {
+                //printf("1\n");
+                if (k == 0) {
+                    three_i = indexes[indx_one] + three_t[0] - indx_one - 1;
+                    three_in_v_1 = 0;
+                    three_in_1 = 1;
+                    three_not_in = 0;
+                } else {
+                    three_i = indexes[indx_one] + three_t[1] - indx_one - 1;
+                    three_in_v_1 = 1;
+                    three_in_1 = 1;
+                    three_not_in = 0;
+                }
+            } else if (three_t[0] < indx_one && indx_one < three_t[1]) {
+                //printf("2\n");
+                if (k == 0) {
+                    three_i = indexes[three_t[0]] + indx_one - three_t[0] - 1;
+                    three_in_v_1 = 0;
+                    three_in_1 = 0;
+                    three_not_in = 1;
+                } else {
+                    three_i = indexes[indx_one] + three_t[1] - indx_one - 1;
+                    three_in_v_1 = 1;
+                    three_in_1 = 1;
+                    three_not_in = 0;
+                }
+            } else {
+                //printf("3\n");
+                if (k == 0) {
+                    three_i = indexes[three_t[0]] + indx_one - three_t[0] - 1;
+                    three_in_v_1 = 0;
+                    three_in_1 = 0;
+                    three_not_in = 1;
+                } else {
+                    three_i = indexes[three_t[1]] + indx_one - three_t[1] - 1;
+                    three_in_v_1 = 1;
+                    three_in_1 = 0;
+                    three_not_in = 1;
+                }
+            }
+            if (threes_analyze[three_i] == zero) {
+                continue;
+            }
+
+            for (int w = 0; w < 4; w++) {
+                if (val_v[w] != -1 && !(result & (1 << w))) {
+                    result |= check_one_o_for_two(threes_analyze[three_i],
+                        &one_list[w * 3], &val_t[w * 2], three_i, three_in_v_1,
+                        three_in_1, three_not_in, ta_index) << w;
+                }
+            }
+        }
+    }
+
+    return result;
+}
+
+
 int check_one_o(unsigned char threes_analyze_i, int *one_list, int *val,
                 int three_i, int three_in_v_1, int three_in_v_2,
                 int three_in_1, int three_in_2, int three_not_in,
@@ -1369,22 +1506,30 @@ check_one(unsigned char *threes_analyze, int *val_v, int len_fk,
 
 __declspec(dllexport) int
 clean_three(unsigned char *threes_analyze, int ta_index,
-            int len_fk, int *indexes, short *three_t)
+            int len_fk, int *indexes, short *three_t, int is_two)
 {
     int counter_clean = 0;
     int i = -1;
     int val_v[8] = { -1, -1, -1, -1, -1, -1, -1, -1};
     unsigned char result;
+    int ta_range = 129;
+    if (is_two == 1) {
+        ta_range = 9;
+    }
 
-    for (int z = 1; z < 129; z *= 2) {
+    for (int z = 1; z < ta_range; z *= 2) {
         i++;
         if (!(threes_analyze[ta_index] & z)) {
             val_v[i] = i;
         }
     }
-    result = check_one(threes_analyze, val_v, len_fk, ta_index, three_t, indexes);
+    if (is_two == 0) {
+        result = check_one(threes_analyze, val_v, len_fk, ta_index, three_t, indexes);
+    } else {
+        result = check_one_for_two(threes_analyze, val_v, len_fk, ta_index, three_t, indexes);
+    }
     i = -1;
-    for (int z = 1; z < 129; z *= 2) {
+    for (int z = 1; z < ta_range; z *= 2) {
         i++;
         if (result & z && val_v[i] != -1) {
             counter_clean += 1;
@@ -1392,13 +1537,14 @@ clean_three(unsigned char *threes_analyze, int ta_index,
         }
     }
 
-    for (int z = 1; z < 129; z *= 2) {
+    for (int z = 1; z < ta_range; z *= 2) {
         if (!(threes_analyze[ta_index] & z)) {
             //printf("Clean ta index %ld\n", ta_index);
             return counter_clean;
         }
     }
-    //printf("Ta ibdex rem %ld %ld %ld %ld\n", ta_index, three_t[0], three_t[1], three_t[2]);
+    //printf("Ta ibdex rem %ld %ld %ld %ld\n", ta_index, three_t[0],
+    //       three_t[1], three_t[2]);
 
     return -1;
 }
@@ -1406,19 +1552,25 @@ clean_three(unsigned char *threes_analyze, int ta_index,
 
 __declspec(dllexport) int
 clean_threes(unsigned char *threes_analyze, int start, int len_fk,
-             int *indexes, short *full_three, int len_ft,
-             int *double_list, int *tmp_keys, int *three_in_d)
+             int *indexes, short *full_three, int len_ft, int *double_list,
+             int *tmp_keys, int *three_in_d, int is_two)
 {
     int counter_clean = 0;
     int counter_clean_t = 0;
+    int ft_range = 3;
+    if (is_two == 1) {
+        ft_range = 2;
+    }
 
     for (int i = 0; i < len_ft; i++) {
         //printf("I %ld\n", i);
         counter_clean_t = clean_three(
-            threes_analyze, start + i, len_fk, indexes, &full_three[i * 3]
+            threes_analyze, start + i, len_fk, indexes,
+            &full_three[i * ft_range], is_two
         );
         if (counter_clean_t == -1) {
-            //printf("Clean threes %ld %ld %ld %ld\n", start + i, full_three[i * 3], full_three[i * 3 + 1], full_three[i * 3 + 2]);
+            //printf("Clean threes %ld %ld %ld %ld\n", start + i,
+            //       full_three[i * 3], full_three[i * 3 + 1], full_three[i * 3 + 2]);
             return -1;
         }
         //printf("Counter clean %ld\n", counter_clean);
@@ -1465,31 +1617,6 @@ get_full_two(short *full_two, int len_fk)
     }
 
     return ft_index;
-}
-
-
-__declspec(dllexport) int
-get_threes_analyze(unsigned char *threes_analyze, short *full_three, int len_ft) {
-    int clean_len = 0;
-    int counter = 0;
-
-    for (int i = 0; i < len_ft; i++) {
-        counter = 0;
-        for (int z = 1; z < 129; z *= 2) {
-            if (threes_analyze[i] & z) {
-                clean_len++;
-                counter++;
-            }
-        }
-        if (counter == 8) {
-            //printf("No solution %ld %ld %ld\n", full_three[i * 3],
-            //    full_three[i * 3 + 1], full_three[i * 3 + 2]);
-            return 0;
-        }
-    }
-    //printf("Len after first step %ld\n", len_ft * 8 - clean_len);
-
-    return len_ft * 8 - clean_len;
 }
 
 

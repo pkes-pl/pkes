@@ -257,10 +257,11 @@ def clean_threes(args):
     full_three_part = copy.deepcopy(args[0])
     full_size = args[1]
     threes_analyze = numpy.ndarray(full_size,
-                                    dtype=numpy.byte, buffer=args[2].buf)
+                                    dtype=numpy.ubyte, buffer=args[2].buf)
     start = args[3]
     full_key = args[4]
     indexes = copy.deepcopy(args[5])
+    with_two = args[6]
     len_fk = len(full_key)
     three_in_d = numpy.full((int((len_fk - 3) * (len_fk - 4) / 2 * 3), 7), 0, dtype=numpy.int32)
     double_list = numpy.zeros((len_fk, len_fk, 5), dtype=numpy.int32)
@@ -277,6 +278,7 @@ def clean_threes(args):
         double_list.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
         tmp_keys.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
         three_in_d.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+        ctypes.c_int32(with_two),
     )
     if counter_clean == -1:
         return -1
@@ -371,29 +373,18 @@ def first_step(expression_list, threes_analyze, good_list, full_three,
     return counter_all
 
 
-def get_threes_analyze(threes_analyze, full_three):
-    threes_analyze_tmp = numpy.ndarray((full_three.shape[0]),
-                        dtype=numpy.ubyte, buffer=threes_analyze.buf)
-    status = good_cleaner.get_threes_analyze (
-        threes_analyze_tmp.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),
-        full_three.ctypes.data_as(ctypes.POINTER(ctypes.c_short)),
-        ctypes.c_int32(full_three.shape[0])
-    )
-
-    return status
-
-
-def do_clean(threes_analyze, full_three, full_indexes_to_index, full_key, num_core):
+def do_clean(threes_analyze, full_three, full_indexes_to_index,
+             full_key, num_core, with_two):
     for i in range(0, len(full_key)):
         print("Cleaning step", i)
         full_three_split = []
         size = math.ceil(full_three.shape[0] / num_core)
-        if size > 500:
+        if size > 500 and num_core > 1:
             split_i = 0
             while split_i < math.ceil(full_three.shape[0]):
-                full_three_split.append([full_three[split_i:split_i+size, :], full_three.shape[0],
-                                         threes_analyze, split_i,
-                                         full_key, full_indexes_to_index])
+                full_three_split.append([full_three[split_i:split_i+size, :],
+                                         full_three.shape[0], threes_analyze, split_i,
+                                         full_key, full_indexes_to_index, with_two])
                 split_i += size
             with Pool(num_core + 1) as pool:
                 pool_return = pool.map(clean_threes, full_three_split)
@@ -410,7 +401,7 @@ def do_clean(threes_analyze, full_three, full_indexes_to_index, full_key, num_co
 
         else:
             ret_value = clean_threes([full_three, full_three.shape[0], threes_analyze,
-                                      0, full_key, full_indexes_to_index])
+                                      0, full_key, full_indexes_to_index, with_two])
             if ret_value == -1:
                 print("No solution")
                 return False
@@ -440,6 +431,29 @@ def get_indexes(full_three, full_key):
         key_indx_1 = key[1]
         key_indx_2 = key[2]
         index_new = indexes[key_indx_0][key_indx_1 - key_indx_0 - 1] + key_indx_2 - key_indx_1 - 1
+        if indx != index_new:
+            print("indx != index_new")
+            exit(1)
+
+    return indexes
+
+
+def get_indexes_two(full_three, full_key):
+    len_fk = len(full_key)
+    indexes = numpy.full((len_fk - 1), -1, dtype=numpy.int32)
+
+    cur_indx_1 = 2
+    for indx, key in enumerate(full_three):
+        key_indx_0 = key[0]
+        key_indx_1 = key[1]
+        if key_indx_1 <= cur_indx_1:
+            indexes[key_indx_0] = indx
+        cur_indx_1 = key_indx_1
+
+    for indx, key in enumerate(full_three):
+        key_indx_0 = key[0]
+        key_indx_1 = key[1]
+        index_new = indexes[key_indx_0] + key_indx_1 - key_indx_0 - 1
         if indx != index_new:
             print("indx != index_new")
             exit(1)
@@ -682,29 +696,24 @@ def check_if_good(tmp_final_good, full_key,
     threes_analyze = shared_memory.SharedMemory(create=True, size=full_three.shape[0])
     good_list = []
     size = math.ceil(full_three.shape[0] / num_core)
-    if size > 3000:
-        split_i = 0
-        while split_i < full_three.shape[0]:
-            if memory:
-                good_list.append(shared_memory.SharedMemory(create=True, size=size * len_fk * good_range))
-            else:
-                good_list.append(None)
-            split_i += size
-    else:
+    if size <= 3000:
+        size = full_three.shape[0]
+    split_i = 0
+    while split_i < full_three.shape[0]:
         if memory:
-            good_list.append(shared_memory.SharedMemory(create=True, size=full_three.shape[0] * len_fk * good_range))
+            good_list.append(shared_memory.SharedMemory(create=True, size=size * len_fk * good_range))
         else:
             good_list.append(None)
+        split_i += size
     is_first = 1
     new_indexes = numpy.array([])
     is_clean = True
     was_three = False
 
     for i in range(0, len_fk):
-        if i > 0:
-            is_first = 0
         result = check_solution(expression_new, threes_analyze, good_list, full_key,
                                 num_core, is_first, new_indexes, memory, full_three)
+        is_first = 0
         if not result:
             is_clean = False
             break
@@ -724,29 +733,32 @@ def check_if_good(tmp_final_good, full_key,
             is_clean = False
             break
 
-        if not with_two:
-            if not was_three:
-                if indx_ratio > 14 and i in [0, 1, 2, 3]:
+        if True: #not with_two:
+            base_ratio = math.sqrt(250)
+            # if with_two:
+            #
+            if not was_three or with_two:
+                if indx_ratio > base_ratio and i in [0, 1, 2, 3]:
                     break
-                elif indx_ratio > 16 and i == 4:
+                elif indx_ratio > base_ratio * 1.1 and i == 4:
                     break
-                elif indx_ratio > 18 and i == 5:
+                elif indx_ratio > base_ratio * 1.2 and i == 5:
                     break
-                elif indx_ratio > 20 and i > 5 and i <= 10:
+                elif indx_ratio > base_ratio * 1.3 and i > 5 and i <= 10:
                     break
-                elif indx_ratio > 22 and i > 10:
+                elif indx_ratio > base_ratio * 1.4 and i > 10:
                     break
             else:
                 d_indx_ratio = double_counter / len_fk
-                if d_indx_ratio > 20 and i in [0, 1, 2, 3]:
+                if d_indx_ratio > base_ratio * 1.3 and i in [0, 1, 2, 3]:
                     break
-                elif d_indx_ratio > 25 and i == 4:
+                elif d_indx_ratio > base_ratio * 1.6 and i == 4:
                     break
-                elif d_indx_ratio > 30 and i == 5:
+                elif d_indx_ratio > base_ratio * 1.9 and i == 5:
                     break
-                elif d_indx_ratio > 35 and i > 5 and i <= 10:
+                elif d_indx_ratio > base_ratio * 2.2 and i > 5 and i <= 10:
                     break
-                elif d_indx_ratio > 30 and i > 10:
+                elif d_indx_ratio > base_ratio * 2.5 and i > 10:
                     break
 
     for good in good_list:
@@ -755,8 +767,11 @@ def check_if_good(tmp_final_good, full_key,
         good.close()
         good.unlink()
     if is_clean:
-        indexes = get_indexes(full_three, full_key)
-        result = do_clean(threes_analyze, full_three, indexes, full_key, num_core)
+        if with_two:
+            indexes = get_indexes_two(full_three, full_key)
+        else:
+            indexes = get_indexes(full_three, full_key)
+        result = do_clean(threes_analyze, full_three, indexes, full_key, num_core, with_two)
     if not result:
         return [], False, expression_out
 
